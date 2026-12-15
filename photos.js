@@ -74,6 +74,7 @@
     r.classList.add('clic');
     const cle = 'p:' + o.acces + ':' + o.ref;
     let grand = false, charge = false;
+    if (mem[cle]) { charge = true; r.etat(mem[cle]); }  // déjà vue : elle reste visible en miniature
     const taille = g => { const t = g ? 190 : 48; r.style.width = r.style.height = t + 'px'; };
     r.onclick = () => {
       if (!charge) {
@@ -275,6 +276,7 @@
     if (p.phm) { const oe = document.createElement('span'); oe.className = 'ph-oeil'; oe.innerHTML = iconeSvg(ICO.masquer, 12); r.appendChild(oe); }
     if (!p.ph) return;
     r.classList.add('clic');
+    if (mem['a:' + o.ev.id + ':' + p.id]) r.etat(mem['a:' + o.ev.id + ':' + p.id]);  // déjà vue : miniature
     const zone = el('div', '', l, {hidden: true});
     const fermer = () => { zone.hidden = true; zone.textContent = ''; zone.className = ''; r.classList.remove('sel'); };
     r.onclick = () => {
