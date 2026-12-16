@@ -66,23 +66,46 @@
     r.etat = etat;
     return r;
   }
-  /** Rond d'une personne dans la liste : un appui charge sa photo (une seule fois), un second agrandit ou réduit. */
+  /** Photos reçues en un seul lot (une demande pour toute la liste) : chaque rond en attente se remplit à l'arrivée. */
+  const enAttente = {}, lotEnCours = {};
+  function lot(fonction, args, versions, cle, ids) {
+    const manque = ids.filter(id => mem[cle(id)] === undefined && !lotEnCours[cle(id)]);
+    if (!manque.length) return;
+    manque.forEach(id => { lotEnCours[cle(id)] = 1; });
+    srv(fonction, args(manque)).then(m => {
+      manque.forEach(id => {
+        const k = cle(id); delete lotEnCours[k];
+        if (m && m[id]) { mem[k] = m[id]; (enAttente[k] || []).forEach(r => r.montrer(m[id])); delete enAttente[k]; }
+      });
+    }, () => manque.forEach(id => { delete lotEnCours[cle(id)]; }));
+  }
+  function lotParticipants(token, d) {
+    if (!d.photos || !d.photos.part) return;
+    const v = {}; d.autres.forEach(a => { if (a.ph) v[a.ref] = a.ph; });
+    lot('photosListe', m => [token, m], v, ref => 'p:' + token + ':' + ref + ':' + v[ref], Object.keys(v));
+  }
+  function lotAdmin(ev) {
+    const v = {}; ev.participants.forEach(p => { if (p.ph) v[p.id] = p.ph; });
+    lot('adminPhotos', m => [P.admin, ev.id, m], v, id => 'a:' + ev.id + ':' + id + ':' + v[id], Object.keys(v));
+  }
+  /** Rond d'une personne dans la liste : sa photo arrive toute seule (floutée jusque-là) ; un appui l'agrandit ou la réduit. */
   function rondListe(parent, o) {
     const etat0 = o.phm ? 'gris' : o.ph ? 'flou' : 'initiale';
     const r = rondPh(parent, {nom: o.nom, etat: etat0, alt: o.phm ? 'Photo masquée' : o.nom});
     if (etat0 !== 'flou') return r;
     r.classList.add('clic');
-    const cle = 'p:' + o.acces + ':' + o.ref;
+    const cle = 'p:' + o.acces + ':' + o.ref + ':' + o.ph;
     let grand = false, charge = false;
-    if (mem[cle]) { charge = true; r.etat(mem[cle]); }  // déjà vue : elle reste visible en miniature
     const taille = g => { const t = g ? 190 : 48; r.style.width = r.style.height = t + 'px'; };
+    const montrer = d => { charge = true; r.etat(d); };
+    if (mem[cle]) montrer(mem[cle]); else { (enAttente[cle] = enAttente[cle] || []).push(r); r.montrer = montrer; }
     r.onclick = () => {
-      if (!charge) {
+      if (!charge) {  // le lot n'est pas encore arrivé : on demande cette photo seule
         r.style.opacity = '.6';
         unique(cle, () => srv('photo', [o.acces, o.ref])).then(d => {
           r.style.opacity = '';
-          if (!d) { r.etat('initiale'); r.classList.remove('clic'); return; }  // plus visible : on revient à l'initiale
-          charge = true; r.etat(d); grand = true; taille(true);
+          if (!d) { r.etat('initiale'); r.classList.remove('clic'); return; }
+          montrer(d); grand = true; taille(true);
         }, () => { r.style.opacity = ''; });
         return;
       }
@@ -113,6 +136,7 @@
     if (!d || !d.event) return;
     const m = lsLire('etincel_ph_ev') || {};
     if (m[token] !== d.event.id) { m[token] = d.event.id; lsEcrire('etincel_ph_ev', m); }
+    lotParticipants(token, d);
     const p = d.photos;
     if (p && p.logo && p.logoV) logo(token, d.event.id, p.logoV, () => {}); else logo(token, d.event.id, '', () => {});
   }
@@ -272,17 +296,23 @@
     const w = document.createElement('div'); w.className = 'ph-ligne';
     haut.insertBefore(w, nomP); w.appendChild(nomP);
     const p = o.p;
+    lotAdmin(o.ev);
     const r = rondPh(w, {nom: p.nom, etat: p.phm ? 'gris' : p.ph ? 'flou' : 'initiale', alt: p.phm ? 'Photo masquée' : p.nom, avant: nomP});
     if (p.phm) { const oe = document.createElement('span'); oe.className = 'ph-oeil'; oe.innerHTML = iconeSvg(ICO.masquer, 12); r.appendChild(oe); }
     if (!p.ph) return;
     r.classList.add('clic');
-    if (mem['a:' + o.ev.id + ':' + p.id]) r.etat(mem['a:' + o.ev.id + ':' + p.id]);  // déjà vue : miniature
+    const cle = 'a:' + o.ev.id + ':' + p.id + ':' + p.ph;
+    let charge = false;
+    const montrer = d => { charge = true; r.etat(d); };
+    if (mem[cle]) montrer(mem[cle]); else { (enAttente[cle] = enAttente[cle] || []).push(r); r.montrer = montrer; }
     const zone = el('div', '', l, {hidden: true});
-    const fermer = () => { zone.hidden = true; zone.textContent = ''; zone.className = ''; r.classList.remove('sel'); };
+    const fermer = () => { zone.hidden = true; zone.textContent = ''; zone.className = ''; r.classList.remove('sel'); libererExclusif(fermer); };
     r.onclick = () => {
       if (!zone.hidden) return fermer();
+      exclusif(fermer);  // comme les boutons de droite : une seule fiche ouverte à la fois
       zone.hidden = false; zone.className = 'deplie'; r.classList.add('sel'); zone.textContent = 'Un instant…';
-      unique('a:' + o.ev.id + ':' + p.id, () => srv('adminPhoto', [P.admin, o.ev.id, p.id])).then(x => {
+      unique(cle, () => srv('adminPhoto', [P.admin, o.ev.id, p.id])).then(x => {
+        if (zone.hidden) return;
         zone.textContent = '';
         const g = rondPh(zone, {nom: p.nom, etat: x || 'initiale', taille: 190, alt: 'Photo de ' + p.nom, avant: null});
         g.style.margin = '4px auto'; zone.appendChild(g);
@@ -293,7 +323,7 @@
           const titre = (p.phm ? 'Rétablir la photo de ' : 'Masquer la photo de ') + p.nom;
           const bm = rond(p.phm ? 'voir' : 'masquer', titre, bas, () => demander(bas, titre + ' ?',
             p.phm ? p.nom + ' sera de nouveau visible selon son choix.' : 'Les autres participant·es ne la verront plus. ' + p.nom + ' la voit toujours, avec la mention « Masquée par l\'admin ». Une nouvelle photo lève le masquage.',
-            () => appel('adminMasquerPhoto', [P.admin, p.id, !p.phm], () => { delete mem['a:' + o.ev.id + ':' + p.id]; toast(p.phm ? 'Photo rétablie.' : 'Photo masquée.'); admin(); })));
+            () => appel('adminMasquerPhoto', [P.admin, p.id, !p.phm], () => { toast(p.phm ? 'Photo rétablie.' : 'Photo masquée.'); admin(); })));
           bm.setAttribute('aria-label', titre);
         }
       }, () => { zone.textContent = 'Photo indisponible.'; });
