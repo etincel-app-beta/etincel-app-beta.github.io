@@ -100,7 +100,7 @@ code{background:var(--pale);border-radius:6px;padding:1px 5px;font-size:14px}
   try {
     const u = window.URL_COMPTEUR;
     if (!u || u.indexOf('https://script.google.com/') !== 0 || typeof fetch !== 'function') return;
-    const envoyer = r => { fetch(u, {method: 'POST', mode: 'no-cors', keepalive: true, headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({e: evt, r: r || '', v: String(version || '')})}).catch(() => {}); };
+    const envoyer = r => { fetch(u + '?e=' + encodeURIComponent(evt) + '&r=' + encodeURIComponent(r || '') + '&v=' + encodeURIComponent(String(version || '')), {mode: 'no-cors', keepalive: true}).catch(() => {}); };
     if (evt !== 'install') { envoyer(''); return; }
     if (localStorage.getItem('etincel_compte')) return;
     localStorage.setItem('etincel_compte', '1');
