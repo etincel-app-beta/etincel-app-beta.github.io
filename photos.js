@@ -169,7 +169,7 @@
     const img = document.createElement('img'); cadre.appendChild(img);
     const m = document.createElement('div'); m.className = 'ph-masque'; cadre.appendChild(m);
     const url = URL.createObjectURL(fichier);
-    let iw, ih, base, z = 1, x = 0, y = 0;
+    let iw, ih, base, z = 1, x = 0, y = 0, filtre = 'couleur';
     const sc = () => base * z;
     const borne = () => {
       const s = sc();
@@ -205,11 +205,22 @@
     img.src = url;
     parent.appendChild(cadre);
     return {
-      cadre, retirer: () => { cadre.remove(); if (curseur) curseur.remove(); URL.revokeObjectURL(url); },
+      cadre, filtrer: k => { filtre = k; img.style.filter = k === 'nb' ? 'grayscale(1)' : k === 'sepia' ? 'sepia(1)' : ''; },
+      retirer: () => { cadre.remove(); if (curseur) curseur.remove(); URL.revokeObjectURL(url); },
       /** Image finale : carrée, la plus petite qui tient dans MAX (JPEG ; PNG si la transparence compte). */
       resultat: png => {
         const s = sc(), sx = (a - x) / s, sy = (a - y) / s, sw = D / s;
-        const dessin = n => { const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); if (!png) { g.fillStyle = '#fff'; g.fillRect(0, 0, n, n); } g.drawImage(img, sx, sy, sw, sw, 0, 0, n, n); return c; };
+        const dessin = n => { const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); if (!png) { g.fillStyle = '#fff'; g.fillRect(0, 0, n, n); } g.drawImage(img, sx, sy, sw, sw, 0, 0, n, n);
+          if (filtre !== 'couleur') {  // à la main : « ctx.filter » n'existe pas sur Safari
+            const im = g.getImageData(0, 0, n, n), q = im.data;
+            for (let i = 0; i < q.length; i += 4) {
+              const r = q[i], v = q[i + 1], bl = q[i + 2];
+              if (filtre === 'nb') { q[i] = q[i + 1] = q[i + 2] = .299 * r + .587 * v + .114 * bl; }
+              else { q[i] = Math.min(255, .393 * r + .769 * v + .189 * bl); q[i + 1] = Math.min(255, .349 * r + .686 * v + .168 * bl); q[i + 2] = Math.min(255, .272 * r + .534 * v + .131 * bl); }
+            }
+            g.putImageData(im, 0, 0);
+          }
+          return c; };
         if (png) for (const n of [256, 192, 128, 96, 64]) { const d = dessin(n).toDataURL('image/png'); if (d.length <= MAX) return d; }
         for (const n of [256, 224, 192, 160, 128, 96]) for (const q of [.7, .6, .5, .4]) { const d = dessin(n).toDataURL('image/jpeg', q); if (d.length <= MAX) return d; }
         return '';
@@ -230,9 +241,16 @@
       w.append(lib);
     });
     const zoneRec = el('div', '', z);
+    let filtreCourant = 'couleur';
+    const zFiltre = o.visib !== undefined ? el('div', '', z, {hidden: true, style: 'display:none;gap:6px;margin:6px 0;flex-wrap:wrap'}) : null;
+    if (zFiltre) [['couleur', 'Couleur'], ['nb', 'Noir et blanc'], ['sepia', 'Sépia']].forEach(([k, lib]) => {
+      const b = bouton(lib, zFiltre, () => { filtreCourant = k; [...zFiltre.children].forEach(c => c.classList.toggle('ouvert', c === b)); if (rec) rec.filtrer(k); }, k === 'couleur' ? 'ouvert' : '');
+      b.style.margin = '0'; b.style.fontSize = '13px';
+    });
     const choisir = f => {
       if (rec) rec.retirer(); zoneRec.textContent = '';
-      rec = recadreur(zoneRec, f, () => { el('p', 'Fais glisser l\'image, pince ou utilise le curseur pour zoomer.', zoneRec, {className: 'discret', style: 'font-size:13px;margin:2px 0'}); });
+      if (zFiltre) { zFiltre.hidden = false; zFiltre.style.display = 'flex'; }
+      rec = recadreur(zoneRec, f, () => { if (rec) rec.filtrer(filtreCourant); el('p', 'Fais glisser l\'image, pince ou utilise le curseur pour zoomer.', zoneRec, {className: 'discret', style: 'font-size:13px;margin:2px 0'}); });
     };
     let puces = null;
     if (vu !== undefined) {
@@ -363,26 +381,29 @@
       [[true, 'Avec'], [false, 'Sans']].forEach(([v, t]) => { const b = bouton(t, g, () => { if (v !== valeur) applique(v); }, v === valeur ? 'ouvert' : ''); b.style.margin = '0'; b.style.fontSize = '13px'; });
       if (aide && valeur) el('p', aide, c, {className: 'discret', style: 'font-size:13px;margin:2px 0'});
     };
+    const coll = ev.mode === 'collecte';
     const nbPhotos = ev.participants.filter(p => p.ph).length;
     const enreg = (part, logo, apres) => appel('adminPhotoOptions', [P.admin, ev.id, part, logo], () => { if (apres) apres(); admin(); });
-    choix('Photos des participant·es', ev.photos.part, v => {
-      if (!v && nbPhotos) demander(c, 'Désactiver les photos ?', 'Les ' + nbPhotos + ' photo(s) déjà reçue(s) seront effacées, sans retour possible.', () => enreg(false, ev.photos.logo));
+    if (!coll) choix('Photos de profil des participant·es', ev.photos.part, v => {
+      if (!v && nbPhotos) demander(c, 'Désactiver les photos de profil ?', 'Les ' + nbPhotos + ' photo(s) déjà reçue(s) seront effacées, sans retour possible.', () => enreg(false, ev.photos.logo));
       else enreg(v, ev.photos.logo);
     });
-    choix('Photo ou logo de l\'événement', ev.photos.logo, v => enreg(ev.photos.part, v), 'Touche le rond à côté du titre de l\'événement pour choisir l\'image.');
-    el('p', 'Sans photos, aucune place n\'est réservée dans l\'affichage.', c, {className: 'discret', style: 'font-size:13px;margin:6px 0 0'});
+    choix(coll ? 'Logo de la structure' : 'Photo ou logo de l\'événement', ev.photos.logo, v => enreg(ev.photos.part, v), 'Touche le rond à côté du titre de l\'événement pour choisir l\'image.');
+    if (!coll) el('p', 'Sans photos, aucune place n\'est réservée dans l\'affichage.', c, {className: 'discret', style: 'font-size:13px;margin:6px 0 0'});
   }
   function creation(f) {
     init();
     const c = el('div', '', f);
     el('div', 'Photos', c, {className: 'sous'});
     const val = {part: true, logo: true};
-    [['part', 'Photos des participant·es'], ['logo', 'Photo ou logo de l\'événement']].forEach(([k, lib]) => {
-      el('div', lib, c, {style: 'margin-top:6px'});
-      const g = el('div', '', c, {className: 'tailles', style: 'display:flex;gap:6px;margin:4px 0'});
+    const groupes = {};
+    [['part', 'Photos de profil des participant·es'], ['logo', 'Photo ou logo de l\'événement']].forEach(([k, lib]) => {
+      const gr = groupes[k] = el('div', '', c);
+      el('div', lib, gr, {style: 'margin-top:6px'});
+      const g = el('div', '', gr, {className: 'tailles', style: 'display:flex;gap:6px;margin:4px 0'});
       const bs = [[true, 'Avec'], [false, 'Sans']].map(([v, t]) => { const b = bouton(t, g, () => { val[k] = v; bs.forEach(([bb, vv]) => bb.classList.toggle('ouvert', vv === v)); }, v === val[k] ? 'ouvert' : ''); b.style.margin = '0'; b.style.fontSize = '13px'; return [b, v]; });
     });
-    return {el: c, valeurs: () => [val.part, val.logo]};
+    return {el: c, valeurs: () => [val.part, val.logo], collecte: oui => { groupes.part.hidden = oui; }};
   }
 
   window.PH = {
