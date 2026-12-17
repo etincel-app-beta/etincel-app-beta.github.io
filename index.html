@@ -731,6 +731,7 @@ function rendreFormulaire(ev, eventId, cle, zone) {
     cadenas(ligneMsg, reserve.msg, texteMsg);
     el('div', 'Cadenas fermé : ce contact est réservé aux admins.', form, {className: 'discret', style: 'margin:0 0 10px;font-size:13.5px'});
     if (enregistre) Object.keys(champs).forEach(k => { if (enregistre[k]) champs[k].value = enregistre[k]; });
+    if (cle && NOM_ADMIN && !champs.nom.value) champs.nom.value = NOM_ADMIN;  // admin : son prénom est déjà enregistré
     const lireReponses = (ev.champs || []).length ? champsLibres(ev.champs, form) : () => [];
     const coche = texte => {
       const l = el('label', '', form, {className: 'coche'});
@@ -1318,8 +1319,9 @@ function admin() {
   appel('adminListe', [P.admin], data => {
     app.textContent = '';
     if (typeof retenirAdmin === 'function') retenirAdmin(data);  // version GitHub : l'appli installée s'ouvre sur cet accès
+    NOM_ADMIN = data.nom || ''; NOM_PRINCIPAL = data.principalNom || '';
     const role = data.principal ? 'Mon accès admin' : 'Mon accès co-admin';
-    definirAcces(role, P.url + '?api=' + P.api + '&admin=' + P.admin, role + ', à garder pour moi :', {courriel: courriel('', 'envoyerMonAcces', [P.admin]), mailConnu: data.moiMail});
+    definirAcces(role, P.url + '?api=' + P.api + '&admin=' + P.admin, role + ', à garder pour moi :', {courriel: courriel('', 'envoyerMonAcces', [P.admin]), mailConnu: data.moiMail, nomModifiable: data.principal});
     const ev = data.evenements.filter(x => x.id === ouvertId)[0];
     if (ev && vue === 'partage') pagePartage(data, ev);
     else if (ev && vue === 'participants') ev.mode === 'collecte' ? pageContacts(data, ev) : pageParticipants(data, ev);
@@ -1354,6 +1356,7 @@ function boutonInstaller(parent) {
 
 const THEMES = [['orange', 'Orange', '#c2410c'], ['turquoise', 'Bleu turquoise', '#0b7fa6'], ['violet', 'Violet', '#7e22ce']];
 let depliee = null;  // panneau ouvert dans la liste des événements : {id, t}
+let NOM_ADMIN = '', NOM_PRINCIPAL = '';  // prénom ou pseudo de la personne connectée (admin) ; de l'admin principal·e
 let ACCES = null;  // lien personnel de la page ouverte : { titre, adresse, message }
 const panneau = document.getElementById('panneau');
 const bReglages = document.getElementById('bReglages'), bProfil = document.getElementById('bProfil');
@@ -1369,10 +1372,25 @@ function montrerPanneau(nom) {
     const carte = el('div', '', panneau, {className: 'carte'});
     el('h3', ACCES.titre, carte);
     accesPerso(ACCES.adresse, ACCES.message, carte, ACCES.contact);
+    if (ACCES.contact && ACCES.contact.nomModifiable) champNom(panneau, 'Mon prénom ou pseudo');
   }
 }
 bReglages.onclick = () => montrerPanneau('reglages');
 bProfil.onclick = () => montrerPanneau('profil');
+/** Admin principal·e : saisie de son prénom ou pseudo (une fois ; modifiable dans « Mon accès admin »). */
+function champNom(parent, titre, apres) {
+  const c = el('div', '', parent, {className: 'carte'});
+  el('h3', titre, c);
+  el('p', 'Il pré-remplit « Participer à cette Étincel\' », signe « contacté par » et apparaît dans la liste des co-admins.', c, {className: 'discret'});
+  const champ = el('input', '', c, {value: NOM_ADMIN, placeholder: 'Prénom ou pseudo'});
+  const rp = el('div', '', c, {className: 'actions', style: 'justify-content:flex-end;margin-top:8px'});
+  rond('coche', 'Enregistrer mon prénom ou pseudo', rp, () => {
+    const v = champ.value.trim();
+    if (!v) { toast('Merci d\'indiquer un prénom ou un pseudo.', true); return; }
+    appel('adminMonNom', [P.admin, v], n => { NOM_ADMIN = n; toast('Enregistré.'); if (apres) apres(); });
+  });
+  return c;
+}
 function definirAcces(titre, adresse, message, contact) {
   ACCES = {titre, adresse, message, contact};
   bProfil.hidden = false;
@@ -1448,6 +1466,7 @@ function liste(data) {
   annoncer(data.principal ? 'admin' : 'coadmin', '');
   if (data.principal) compter('install', data.version, P.api);  // compteur anonyme (facultatif) : première ouverture de l'accès admin
   el('h2', data.principal ? 'Mes événements' : 'Événements de ' + data.nom);
+  if (data.principal && !data.nom) champNom(app, 'Ton prénom ou pseudo', admin);
   const bNouveau = data.peutCreer ? bouton('+ Nouvel événement', app, () => { fNouveau.hidden = !fNouveau.hidden; voyant(bNouveau, {firstChild: !fNouveau.hidden}); }) : null;
   const fNouveau = el('div', '', app, {hidden: true});
   data.signalements.forEach(s => signalement(data, s));
@@ -1992,6 +2011,7 @@ function modifierPersonne(p, d, zone, coll, fermer) {
 function coAdmins(data, ev) {
   const c = el('div', '', app, {className: 'carte'});
   el('h3', 'Co-admins', c);
+  if (data.principalNom) { const lp = el('div', '', c, {className: 'ligne'}); el('b', data.principalNom, lp); el('span', 'admin principal·e', lp, {className: 'pronoms'}); }
   ev.admins.forEach(a => {
     const l = el('div', '', c, {className: 'ligne'});
     const haut = el('div', '', l, {className: 'entete'});
