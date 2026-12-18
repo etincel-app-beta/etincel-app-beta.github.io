@@ -8,7 +8,8 @@ const TABLES = {
   Refus: ['event', 'de', 'vers'],
   Bannis: ['nom', 'empreinte'],
   'Photos participants': ['id', 'event', 'data', 'visib', 'masque', 'cree'],
-  'Photos événement': ['event', 'data', 'part', 'logo']
+  'Photos événement': ['event', 'data', 'part', 'logo'],
+  'Photos admins': ['id', 'data', 'visib', 'cree']
 };
 const VERSION = '4.0-bêta.4';
 // Adresse « Raw » du fichier version.json publié sur GitHub. Vide = pas de vérification.
@@ -89,7 +90,7 @@ function envoyerAccesAdmin_(cle) {
 
 // Version B : la page GitHub appelle ces fonctions par POST. Seules celles-ci sont accessibles.
 const FONCTIONS_API = ['infosEvenement','inscrire','monProfil','signaler','enregistrerChoix','seRetirer',
-  'adminListe','adminExport','adminCreer','adminDurees','adminRenommer','adminAutoriserCreation','adminAutoriserExcel','adminMode','adminSuspendre','adminEvenementsDe','refuserInvitation','mettreEnPause','adminAjouter','infosInvitation','demanderCoAdmin',
+  'adminListe','adminMonNom','adminMaPhoto','adminEnregistrerPhoto','adminPhotoVisib','adminSupprimerPhoto','adminPhotosAdmins','adminExport','adminCreer','adminDurees','adminRenommer','adminAutoriserCreation','adminAutoriserExcel','adminMode','adminSuspendre','adminEvenementsDe','refuserInvitation','mettreEnPause','adminAjouter','infosInvitation','demanderCoAdmin',
   'adminRepondre','adminRevoquer','adminSupprimerEvenement','adminRetirer','adminFiche','adminModifier',
   'adminRetirerAccord','adminModifierCoAdmin','adminSupprimerCoAdmin','adminClasser','adminNoter',
   'adminContact','adminEnvoyerLien','adminEnvoyerAcces','envoyerMonAcces','envoyerMonLien','adminPartagerLien','reserverContacts','adminStructure','adminToutSupprimer','retrouverLien','rejoindreEvenement',
@@ -99,7 +100,7 @@ const FONCTIONS_API = ['infosEvenement','inscrire','monProfil','signaler','enreg
 const CHANGE_PROFIL_ = ['enregistrerPhoto', 'photoVisibilite', 'supprimerPhoto', 'enregistrerChoix', 'mettreEnPause', 'reserverContacts', 'refuserInvitation', 'signaler', 'confirmerPlace', 'enregistrerReponses'];
 const CHANGE_ADMIN_ = ['adminMasquerPhoto', 'adminPhotoOptions', 'adminLogo', 'adminCreer', 'adminDurees', 'adminRenommer', 'adminAutoriserCreation', 'adminAutoriserExcel', 'adminMode', 'adminSuspendre',
   'adminRepondre', 'adminRevoquer', 'adminSupprimerEvenement', 'adminRetirer', 'adminModifier', 'adminRetirerAccord', 'adminModifierCoAdmin',
-  'adminSupprimerCoAdmin', 'adminClasser', 'adminNoter', 'adminStructure', 'adminToutSupprimer', 'adminAjouter', 'adminLimite', 'adminChamps', 'adminDupliquer', 'adminContacte', 'adminContactesRaz'];
+  'adminSupprimerCoAdmin', 'adminClasser', 'adminNoter', 'adminStructure', 'adminToutSupprimer', 'adminAjouter', 'adminEnregistrerPhoto', 'adminPhotoVisib', 'adminSupprimerPhoto', 'adminLimite', 'adminChamps', 'adminDupliquer', 'adminContacte', 'adminContactesRaz', 'adminMonNom'];
 function actualise_(q, resultat) {
   try {
     const a = q.a || [];
@@ -815,6 +816,7 @@ function adminListe_(cle) {
   const r = role_(cle);
   const gens = lire_('Participants');
   const admins = lire_('Admins');
+  const pAd = phAdmins_(), refPrincipal = ref_(PropertiesService.getScriptProperties().getProperty('CLE_ADMIN') || '');
   const evenements = lire_('Evenements').filter(function (ev) { return peut_(r, ev.id); }).map(function (ev) {
     const orgas = orgas_(ev.id);
     const po = optionsPhotos_(ev), phs = po.part ? photosParticipants_(ev.id) : {};
@@ -842,7 +844,7 @@ function adminListe_(cle) {
         .map(function (a) { return { ref: ref_(a.cle), nom: a.nom, mail: a.mail, tel: a.tel }; }),
       // La clé d'un·e co-admin n'est montrée qu'à la personne qui l'a nommé·e (et à l'admin principal·e).
       admins: admins.filter(function (a) { return a.event === ev.id; })
-        .map(function (a) { return { nom: a.nom, creer: a.creer === '1', excel: a.excel === '1', mail: r.principal ? a.mail : '', tel: r.principal ? a.tel : '', cle: r.principal || a.par === cle ? a.cle : '', mailOk: mailValide_(a.mail) }; })
+        .map(function (a) { const rf = ref_(a.cle); return { ref: rf, phv: pAd[rf] ? versionImage_(pAd[rf].data) : '', nom: a.nom, creer: a.creer === '1', excel: a.excel === '1', mail: r.principal ? a.mail : '', tel: r.principal ? a.tel : '', cle: r.principal || a.par === cle ? a.cle : '', mailOk: mailValide_(a.mail) }; })
     };
   });
   const signalements = lire_('Signalements')
@@ -856,7 +858,7 @@ function adminListe_(cle) {
     .filter(function (n, i, t) { return t.indexOf(n) === i; }) : [];
   const moiMail = r.principal || lire_('Admins').some(function (a) { return a.cle === cle && mailValide_(a.mail); });
   return { version: VERSION, moiMail: moiMail, maj: r.principal ? miseAJour_(ADRESSE_VERSION) : null,
-           principal: r.principal, peutCreer: r.principal || !!r.creer, peutExcel: r.principal || !!r.excel, nom: r.nom, evenements: evenements,
+           principalRef: refPrincipal, principalPhv: pAd[refPrincipal] ? versionImage_(pAd[refPrincipal].data) : '', maPhoto: pAd[ref_(cle)] ? { v: versionImage_(pAd[ref_(cle)].data), visib: pAd[ref_(cle)].visib } : null, principalNom: PropertiesService.getScriptProperties().getProperty('NOM_ADMIN') || '', principal: r.principal, peutCreer: r.principal || !!r.creer, peutExcel: r.principal || !!r.excel, nom: r.nom, evenements: evenements,
            signalements: signalements, annuaire: annuaire };
 }
 
@@ -932,6 +934,14 @@ function adminDupliquer(cle, eventId) {
 }
 
 /** Admin ou co-admin : délai avant ouverture et durée des prises de contact. */
+/** Admin principal·e : son prénom ou pseudo (pré-remplit « Participer », signe « contacté par », visible des co-admins). */
+function adminMonNom(cle, nom) {
+  principal_(cle);
+  const n = texte_(nom, 40);
+  if (!n) throw new Error('Merci d\'indiquer un prénom ou un pseudo.');
+  PropertiesService.getScriptProperties().setProperty('NOM_ADMIN', n);
+  return n;
+}
 function adminRenommer(cle, eventId, nom, date) {
   const r = role_(cle);
   if (!peut_(r, eventId)) throw new Error('Cet accès est réservé à l\'équipe d\'organisation.');
@@ -1542,7 +1552,7 @@ function ref_(id) {
 }
 function role_(cle) {
   const bonne = PropertiesService.getScriptProperties().getProperty('CLE_ADMIN');
-  if (bonne && cle === bonne) return { principal: true, nom: '', events: [] };
+  if (bonne && cle === bonne) return { principal: true, nom: PropertiesService.getScriptProperties().getProperty('NOM_ADMIN') || '', events: [] };
   const toutes = lire_('Admins').filter(function (a) { return a.cle === cle; });
   const lignes = toutes.filter(function (a) { return a.event.indexOf(ATTENTE) !== 0; });
   if (cle && !lignes.length && toutes.length) throw new Error('Ta demande attend encore la validation d\'un·e admin.');
@@ -1573,7 +1583,60 @@ function lirePhotos_(nom) { return classeur_().getSheetByName(nom) ? lire_(nom) 
 function photosParticipants_(eventId) {
   const t = {};
   lirePhotos_('Photos participants').forEach(function (p) { if (p.event === eventId) t[p.id] = p; });
+  // Admin qui participe (ORGA) : sa photo d'admin est reprise ; une ligne sans image ne sert qu'à la masquer.
+  const pa = phAdmins_();
+  if (Object.keys(pa).length) lire_('Participants').forEach(function (x) {
+    if (x.event === eventId && x.orga && pa[x.orga]) {
+      const l = t[x.id];
+      t[x.id] = { id: x.id, event: eventId, data: pa[x.orga].data, visib: pa[x.orga].visib, masque: l ? l.masque : '', cree: pa[x.orga].cree };
+    }
+  });
+  Object.keys(t).forEach(function (id) { if (!t[id].data) delete t[id]; });
   return t;
+}
+/** Photos des admins (principal·e et co-admins), une par personne, indexées par ref_(clé). */
+function phAdmins_() {
+  const t = {};
+  lirePhotos_('Photos admins').forEach(function (p) { t[p.id] = p; });
+  return t;
+}
+function adminMaPhoto(cle) {
+  role_(cle);
+  return lectureSeule_(function () { const p = phAdmins_()[ref_(cle)]; return p ? p.data : ''; });
+}
+function adminEnregistrerPhoto(cle, data, visib) {
+  role_(cle); data = imageValide_(data);
+  return verrou_(function () {
+    const ref = ref_(cle);
+    if (classeur_().getSheetByName('Photos admins')) supprimer_('Photos admins', function (p) { return p.id === ref; });
+    ajouter_('Photos admins', { id: ref, data: data, visib: visibilite_(visib), cree: new Date().toISOString().slice(0, 10) });
+    return true;
+  });
+}
+function adminPhotoVisib(cle, visib) {
+  role_(cle);
+  return verrou_(function () {
+    if (!phAdmins_()[ref_(cle)]) throw new Error('Pas de photo.');
+    modifier_('Photos admins', ref_(cle), 'visib', visibilite_(visib));
+    return true;
+  });
+}
+function adminSupprimerPhoto(cle) {
+  role_(cle);
+  return verrou_(function () {
+    const ref = ref_(cle);
+    if (classeur_().getSheetByName('Photos admins')) supprimer_('Photos admins', function (p) { return p.id === ref; });
+    return true;
+  });
+}
+/** Photos des admins pour la liste des co-admins (refs demandées). */
+function adminPhotosAdmins(cle, refs) {
+  role_(cle);
+  return lectureSeule_(function () {
+    const pa = phAdmins_(), sortie = {};
+    (refs || []).forEach(function (r) { if (pa[r]) sortie[r] = pa[r].data; });
+    return sortie;
+  });
 }
 function optionsPhotos_(ev) {
   const l = lirePhotos_('Photos événement').filter(function (x) { return x.event === ev.id; })[0];
@@ -1676,7 +1739,8 @@ function adminMasquerPhoto(cle, participantId, oui) {
     const p = participant_(participantId);
     if (!peut_(r, p.event)) throw new Error('Cet accès est réservé à l\'équipe d\'organisation.');
     if (p.orga && p.orga === ref_(cle)) throw new Error('Tu ne peux pas masquer ta propre photo.');
-    modifier_('Photos participants', participantId, 'masque', oui ? '1' : '');
+    if (lirePhotos_('Photos participants').some(function (x) { return x.id === participantId; })) modifier_('Photos participants', participantId, 'masque', oui ? '1' : '');
+    else ajouter_('Photos participants', { id: participantId, event: p.event, data: '', visib: 'tous', masque: oui ? '1' : '', cree: new Date().toISOString().slice(0, 10) });
     return true;
   });
 }

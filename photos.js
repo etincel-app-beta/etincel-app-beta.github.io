@@ -308,6 +308,40 @@
     r.onclick = ouvrir; t.style.cursor = 'pointer'; t.onclick = ouvrir;
   }
 
+  /* ---------- Admin : sa propre photo (« Mon accès admin ») et ronds de la liste des co-admins ---------- */
+  function maPhotoAdmin(parent, a, nom) {
+    init();
+    const carte = el('div', '', parent, {className: 'carte'});
+    const ligne = el('div', '', carte, {style: 'display:flex;align-items:center;gap:10px'});
+    const r = rondPh(ligne, {nom: nom || '?', etat: a ? 'flou' : 'initiale', alt: 'Ma photo'});
+    r.classList.add('clic');
+    const t = el('div', '', ligne, {style: 'flex:1;min-width:0'});
+    el('b', a ? 'Ma photo de profil' : 'Ajouter ma photo de profil', t);
+    el('div', 'Reprise quand je participe (ORGA) et affichée dans la liste des co-admins.', t, {className: 'discret', style: 'font-size:13px'});
+    const cle = 'ma:' + P.admin + (a ? a.v : '');
+    if (a) unique(cle, () => srv('adminMaPhoto', [P.admin])).then(x => { if (x) r.etat(x); }, () => {});
+    const zone = el('div', '', carte, {hidden: true});
+    const fermer = () => { zone.hidden = true; zone.textContent = ''; zone.className = ''; r.classList.remove('sel'); };
+    const ouvrir = () => {
+      if (!zone.hidden) return fermer();
+      zone.hidden = false; zone.className = 'deplie'; r.classList.add('sel');
+      editeur(zone, {
+        titre: 'Ma photo de profil', existe: !!a, visib: a ? a.visib : 'tous', png: false, fermer,
+        supprimer: 'Supprimer ma photo', questionSupp: 'Supprimer ma photo ?',
+        surSupprimer: () => appel('adminSupprimerPhoto', [P.admin], () => { toast('Photo supprimée.'); admin(); }),
+        surEnregistrer: (img, v) => appel('adminEnregistrerPhoto', [P.admin, img, v], () => { toast('Photo enregistrée.'); admin(); }),
+        surVisib: v => appel('adminPhotoVisib', [P.admin, v], () => { toast('Visibilité enregistrée.'); admin(); })
+      });
+    };
+    r.onclick = ouvrir; t.style.cursor = 'pointer'; t.onclick = ouvrir;
+  }
+  function rondCoAdmin(parent, nom, ref, v) {
+    init();
+    const r = rondPh(parent, {nom, etat: v ? 'flou' : 'initiale', taille: 36});
+    if (v) unique('ca:' + ref + v, () => srv('adminPhotosAdmins', [P.admin, [ref]]).then(m => m[ref] || '')).then(x => { if (x) r.etat(x); }, () => {});
+    return r;
+  }
+
   /* ---------- Admin : ronds des participant·es et masquage ---------- */
   function rondAdmin(haut, nomP, l, o) {
     init();
@@ -407,6 +441,6 @@
   }
 
   window.PH = {
-    on: true, rondListe, noter, logoEntree, logoPdf, titre: enteteAvecLogo, maPhoto, rondAdmin, logoAdmin, reglages, creation
+    on: true, rondListe, noter, logoEntree, logoPdf, titre: enteteAvecLogo, maPhoto, maPhotoAdmin, rondCoAdmin, rondAdmin, logoAdmin, reglages, creation
   };
 })();
