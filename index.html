@@ -122,7 +122,7 @@ button[disabled]{opacity:.45}
 #attente[hidden]{display:none}
 </style>
 </head>
-<body><div id="bandeau-beta" style="position:sticky;top:0;z-index:50;background:#6d28d9;color:#fff;text-align:center;font:600 13px/1.3 system-ui,sans-serif;padding:5px 8px">BÊTA · version 5.0-bêta.3 · essais seulement</div>
+<body><div id="bandeau-beta" style="position:sticky;top:0;z-index:50;background:#6d28d9;color:#fff;text-align:center;font:600 13px/1.3 system-ui,sans-serif;padding:5px 8px">BÊTA · version 5.0-bêta.5 · essais seulement</div>
 <div id="outils">
 <button id="bProfil" type="button" hidden aria-label="Mon accès personnel" title="Mon accès"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg></button>
 <button id="bReglages" type="button" aria-label="Paramètres" title="Paramètres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
@@ -147,6 +147,19 @@ const P = {e: q_.get('e') || '', p: q_.get('p') || '', admin: q_.get('admin') ||
 if (!P.api && (P.e || P.p || P.admin)) P.api = idScript(window.URL_API);
 const URL_PAGE = P.url;
 const PRECHARGE = {};  // réponses déjà reçues avec la modification, utilisées une seule fois
+// Indice d'événement (v5) : la page retient l'événement de chaque personne et l'envoie avec la demande,
+// pour que le serveur ouvre d'abord le bon onglet. Le serveur le vérifie toujours : ce n'est jamais une preuve.
+const INDICES = 'etincel_evt';
+function lireIndices() { try { return JSON.parse(localStorage.getItem(INDICES) || '{}') || {}; } catch (e) { return {}; } }
+function noterIndice(token, evt) {
+  if (!token || !evt || typeof token !== 'string' || typeof evt !== 'string') return;
+  try {
+    const m = lireIndices(); if (m[token] === evt) return;
+    delete m[token]; m[token] = evt;
+    const cles = Object.keys(m); cles.slice(0, Math.max(0, cles.length - 60)).forEach(k => delete m[k]);
+    localStorage.setItem(INDICES, JSON.stringify(m));
+  } catch (e) {}
+}
 (function () {
   const rappel = (ok, ko) => new Proxy({}, {get: (t, nom) => {
     if (nom === 'withSuccessHandler') return f => rappel(f, ko);
@@ -161,11 +174,14 @@ const PRECHARGE = {};  // réponses déjà reçues avec la modification, utilis�
       if (lect) { try { servi = JSON.parse(localStorage.getItem('etincel_cache') || '{}')[cle] || null; } catch (e) {} if (servi) setTimeout(() => ok && ok(servi.r), 0); }
       const ent = typeof lireListe === 'function' ? lireListe().find(y => y.id === a[0]) : null, api = ent && ent.api ? ent.api : P.api;
       if (!api) return echec(new Error('Ce lien est incomplet : demande-le de nouveau à l\'équipe d\'organisation.'));
-      fetch('https://script.google.com/macros/s/' + api + '/exec', {method: 'POST', body: JSON.stringify({f: nom, a})})
+      const ind = typeof a[0] === 'string' ? lireIndices()[a[0]] : '';
+      fetch('https://script.google.com/macros/s/' + api + '/exec', {method: 'POST', body: JSON.stringify(ind ? {f: nom, a, e: ind} : {f: nom, a})})
         .then(r => r.json())
         .then(d => {
           if (!d.ok) { if (servi) garderCache(cle, null); return echec(new Error(d.e)); }
           if (d.p) PRECHARGE[d.p.f + JSON.stringify(d.p.a)] = {r: d.p.r, t: Date.now()};
+          if (nom === 'monProfil' && d.r && d.r.event) noterIndice(a[0], d.r.event.id);
+          if (d.p && d.p.f === 'monProfil' && d.p.r && d.p.r.event) noterIndice(d.p.a[0], d.p.r.event.id);
           memoriserListe(nom, a, d.r, api);
           if (lect) garderCache(cle, d.r);
           if (servi && JSON.stringify(servi.r) === JSON.stringify(d.r)) return;  // rien n'a changé : l'écran est déjà à jour
@@ -2326,6 +2342,7 @@ else if (P.p) profil(P.p);
 else if (P.e && P.invite) rejoindre();
 else if (P.e) {
   const t = memoire('profil_' + P.e);
+  if (t && typeof noterIndice === 'function') noterIndice(t, P.e);
   if (t) google.script.run.withSuccessHandler(() => profil(t)).withFailureHandler(inscription).monProfil(t);
   else inscription();
 } else { accueil(); finSplash(); }
