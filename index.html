@@ -2002,9 +2002,17 @@ function signalement(data, s, parent) {
   const c = el('div', '', parent || app, {className: 'carte alerte'});
   let affNote;
   const haut = el('div', '', c, {className: 'entete'});
-  el('h3', 'Signalement : ' + s.vise, haut);
+  const titre = el('h3', 'Signalement : ', haut);
+  if (!parent && s.inscrit && s.viseId) {  // le nom mène à la page de la personne (réglages dépliés) ; dans sa propre page, pas de lien
+    const lien = el('a', s.vise, titre, {href: '#', style: 'color:inherit;text-decoration:underline'});
+    lien.onclick = ev => { ev.preventDefault(); fermerPanneaux(); ouvertId = s.eventId; vue = 'participants'; persId = s.viseId; persVue = 'gerer'; admin(); };
+  } else titre.appendChild(document.createTextNode(s.vise));
   const act = el('div', '', haut, {className: 'actions'});
-  el('div', s.event + ', le ' + jour(s.date.slice(0, 10)) + ', par ' + s.par, c, {className: 'discret'});
+  const infos = el('div', s.event + ', le ' + jour(s.date.slice(0, 10)) + ', par ', c, {className: 'discret'});
+  if (s.parInscrit && s.parId) {  // le nom de la personne qui signale mène aussi à sa page
+    const lp = el('a', s.par, infos, {href: '#', style: 'color:inherit;text-decoration:underline'});
+    lp.onclick = ev => { ev.preventDefault(); fermerPanneaux(); ouvertId = s.eventId; vue = 'participants'; persId = s.parId; persVue = 'gerer'; admin(); };
+  } else infos.appendChild(document.createTextNode(s.par));
   el('p', s.motif, c);
   const defs = [{cle: 'note', icone: 'note', titre: 'Note de suivi (visible des admins seulement)', remplir: (z, fermer) => {
     el('div', 'Note de suivi (visible des admins seulement)', z);
@@ -2013,6 +2021,8 @@ function signalement(data, s, parent) {
     rond('croix', 'Annuler', d, fermer);
     rond('coche', 'Enregistrer la note', d, () => appel('adminNoter', [P.admin, s.id, note.value], () => { s.note = note.value; affNote.textContent = note.value ? 'Note : ' + note.value : ''; toast('Note enregistrée.'); fermer(); }));
   }}];
+  if (s.inscrit && s.viseId) defs.unshift({cle: 'contact', icone: 'contact', titre: 'Contacter ' + s.vise, remplir: z => boutonsContact(z, {id: s.eventId}, {id: s.viseId})});  // téléphone, SMS, WhatsApp, e-mail de l'appareil (seul·e l'admin principal·e voit les coordonnées)
+  if (s.parInscrit && s.parId) defs.splice(s.inscrit && s.viseId ? 1 : 0, 0, {cle: 'contactPar', icone: 'contact', titre: 'Contacter ' + s.par + ' (qui a signalé)', remplir: z => boutonsContact(z, {id: s.eventId}, {id: s.parId})});
   if (s.inscrit) defs.push({cle: 'exclure', icone: 'exclure', titre: 'Exclure ' + s.vise, remplir: (z, fermer) =>
     confirmation(z, 'Exclure ' + s.vise + ' ?', 'Ses coordonnées ne permettront plus de rejoindre un événement.', fermer, () => appel('adminRetirer', [P.admin, s.viseId, true], admin))});
   defs.push({cle: 'classer', icone: 'classer', titre: 'Classer ce signalement', remplir: (z, fermer) =>
@@ -2399,7 +2409,7 @@ function contenuGererPers(z, data, ev, p, coll, fermer) {
       cleAct = cle;
       confirmation(el('div', '', zoneAct, {className: 'deplie'}), question, detail, fermerAct, faire);
     };
-    if (data.principal) {  // seul·e l'admin principal·e voit les coordonnées
+    {  // admin principal·e et co-admins : contacter avec l'appareil
       bCont = bouton('Contacter', a, () => {
         if (zoneContact.firstChild) return fermerContact();
         fermerAct();

@@ -2,7 +2,7 @@
 const TABLES = {
   Evenements: ['id', 'nom', 'date', 'jours', 'feuille', 'delai', 'mention', 'mode', 'structure', 'smail', 'stel', 'conservation', 'max', 'champs', 'structures', 'description'],
   Participants: ['id', 'event', 'nom', 'pronoms', 'mail', 'tel', 'msg', 'appli', 'cree', 'lien', 'empreinte', 'suite', 'orga', 'pause', 'reserve', 'statut', 'offre', 'reponses', 'contacte'],
-  Signalements: ['id', 'date', 'event', 'par', 'vise', 'viseId', 'motif', 'note', 'classe', 'eventId', 'viseEmpreinte'],
+  Signalements: ['id', 'date', 'event', 'par', 'vise', 'viseId', 'motif', 'note', 'classe', 'eventId', 'viseEmpreinte', 'parId'],
   Admins: ['cle', 'nom', 'mail', 'event', 'par', 'masque', 'tel', 'creer', 'excel'],
   Choix: ['event', 'de', 'vers', 'mail', 'tel', 'msg'],
   Refus: ['event', 'de', 'vers'],
@@ -656,7 +656,8 @@ function piedCourrier_() {
 function adminContact(cle, eventId, participantId) {
   const p = inscritGere_(role_(cle), eventId, participantId);
   const r = role_(cle);
-  const voit = r.principal || mode_(evenement_(eventId)) === 'collecte';  // en collecte, les co-admins partagent la base
+  // L'admin principal·e et les co-admins de l'événement voient les coordonnées pour contacter ; un·e co-admin ne voit jamais celles d'une personne qui le·la concerne (masque).
+  const voit = r.principal || !recoupe_(r.masque, p.empreinte);
   return { tel: voit ? p.tel : '', appli: voit ? p.appli : '', msg: voit ? p.msg : '', mail: mailValide_(p.mail), adresse: voit && mailValide_(p.mail) ? p.mail : '' };
 }
 
@@ -676,8 +677,13 @@ function adminContactesRaz(cle, eventId) {
   if (!peut_(role_(cle), eventId)) throw new Error('Cet accès est réservé à l\'équipe d\'organisation.');
   return verrou_(function () {
     if (mode_(evenement_(eventId)) !== 'collecte') throw new Error('Réservé au mode collecte.');
-    participantsDe_(eventId).filter(function (x) { return x.event === eventId && x.contacte; })
-      .forEach(function (x) { majParticipant_(x, { contacte: '' }); });
+    // Une seule écriture pour tous les contacts « contactés » (avant : une écriture par contact).
+    const ev = evenement_(eventId), f = feuilleEvenement_(ev);
+    enteteParticipants_(f);
+    const col = TABLES.Participants.indexOf('contacte') + 1, cases = [];
+    ongletPourModifier_(ev, f).forEach(function (x, i) { if (x.event === eventId && x.contacte) cases.push([i + 2, col]); });
+    viderCellules_(f, cases);
+    memoVider_('Participants');
     return true;
   });
 }
@@ -871,7 +877,7 @@ function signaler(token, ref, motif) {
     ajouter_('Signalements', {
       id: jeton_(), date: new Date().toISOString(), event: ev.nom, eventId: ev.id,
       viseEmpreinte: vise,
-      par: moi.nom, vise: cible.nom, viseId: cible.id, motif: texte_(motif, 500)
+      par: moi.nom, parId: moi.id, vise: cible.nom, viseId: cible.id, motif: texte_(motif, 500)
     });
     try {
       const destinataires = [{ mail: Session.getEffectiveUser().getEmail(), cle: prop_('CLE_ADMIN') }].concat(
@@ -999,7 +1005,13 @@ function adminListe_(cle) {
   const signalements = lire_('Signalements')
     .filter(function (s) { return !s.classe && voit_(r, s); })
     .map(function (s) {
-      s.inscrit = participantsDe_(s.eventId).some(function (x) { return x.id === s.viseId; });
+      const gens = participantsDe_(s.eventId);
+      s.inscrit = gens.some(function (x) { return x.id === s.viseId; });
+      if (!s.parId) {  // signalement d'avant cette colonne : on retrouve la personne par son nom, seulement s'il n'y en a qu'une
+        const m = gens.filter(function (x) { return x.nom === s.par; });
+        s.parId = m.length === 1 ? m[0].id : '';
+      }
+      s.parInscrit = !!s.parId && gens.some(function (x) { return x.id === s.parId; });
       delete s.viseEmpreinte;
       return s;
     });
@@ -1314,10 +1326,10 @@ function adminRevoquer(cle, eventId, cleCoAdmin) {
 function adminSupprimerEvenement(cle, eventId) {
   principal_(cle);
   return verrou_(function () {
-    supprimer_('Choix', function (c) { return c.event === eventId; });
-    supprimer_('Refus', function (c) { return c.event === eventId; });
+    supprimerEnBloc_('Choix', function (c) { return c.event === eventId; });
+    supprimerEnBloc_('Refus', function (c) { return c.event === eventId; });
     supprimer_('Admins', function (a) { return a.event === eventId || a.event === ATTENTE + eventId; });
-    supprimerPhotosEvenement_(eventId, true);
+    supprimerPhotosEvenement_(eventId, true, true);
     const f = feuilleEvenement_(evenement_(eventId));
     if (f) { classeur_().deleteSheet(f); oublierOnglets_(); memoVider_(); }
     supprimer_('Evenements', function (x) { return x.id === eventId; });
@@ -1544,14 +1556,14 @@ function purger() {
     lire_('Evenements').filter(function (ev) { return etat_(ev) === 'clos'; }).forEach(function (ev) {
       const f = feuilleEvenement_(ev);
       if (!f) return;
+      const cases = [];
       lignes_(f, 'Participants').forEach(function (x, i) {
         // E-mail et téléphone sont gardés seulement avec l'accord pour les événements ultérieurs.
         const aEffacer = (x.suite === 'oui' ? ['msg'] : ['mail', 'tel', 'msg']).concat(['reponses']);
-        aEffacer.forEach(function (col) {
-          f.getRange(i + 2, TABLES.Participants.indexOf(col) + 1).setValue('');
-          memoVider_('Participants');
-        });
+        aEffacer.forEach(function (col) { if (x[col]) cases.push([i + 2, TABLES.Participants.indexOf(col) + 1]); });
       });
+      viderCellules_(f, cases);  // un seul appel pour toutes les cellules (avant : une écriture par cellule)
+      memoVider_('Participants');
       supprimer_('Choix', function (c) { return c.event === ev.id; });
       supprimer_('Refus', function (c) { return c.event === ev.id; });
       supprimerPhotosEvenement_(ev.id, false);  // fin de conservation : les photos des participant·es partent avec les coordonnées
@@ -1573,11 +1585,21 @@ function ecrireParticipant_(p) {
   });
 }
 function oublierPartages_(id, canaux) {
-  const f = feuille_('Choix');
+  const f = feuille_('Choix'), cases = [];
   lignes_(f, 'Choix').forEach(function (c, i) {
     if (c.de !== id) return;
-    canaux.forEach(function (k) { f.getRange(i + 2, TABLES.Choix.indexOf(k) + 1).setValue(''); memoVider_('Choix'); });
+    canaux.forEach(function (k) { if (c[k]) cases.push([i + 2, TABLES.Choix.indexOf(k) + 1]); });
   });
+  viderCellules_(f, cases);
+  memoVider_('Choix');
+}
+/** Vide plusieurs cellules d'un onglet en un seul appel. cases : [[ligne, colonne], ...] (numéros à partir de 1). */
+function viderCellules_(f, cases) {
+  if (!cases.length) return;
+  MESURE_.ecritures++;
+  const lettre = function (n) { let t = ''; while (n > 0) { const r = (n - 1) % 26; t = String.fromCharCode(65 + r) + t; n = Math.floor((n - 1) / 26); } return t; };
+  const liste = cases.map(function (c) { return lettre(c[1]) + c[0]; });
+  for (let i = 0; i < liste.length; i += 200) f.getRangeList(liste.slice(i, i + 200)).clearContent();
 }
 
 /** Qui fait partie de l'équipe d'organisation d'un événement, par identifiant public. */
@@ -1712,6 +1734,26 @@ function supprimer_(nom, test) {
     const lignes = lignes_(f, nom);
     for (let i = lignes.length - 1; i >= 0; i--) if (test(lignes[i])) f.deleteRow(i + 2);
   });
+  memoVider_(nom);
+}
+/** Supprime d'un coup toutes les lignes qui répondent au test : les lignes gardées sont réécrites (même règle de texte qu'à l'ajout), puis la fin de l'onglet est coupée. */
+function supprimerEnBloc_(nom, test) {
+  const f = feuille_(nom), cols = TABLES[nom];
+  const brut = f.getDataRange().getValues().slice(1);
+  const gardees = brut.filter(function (ligne) {
+    const o = {};
+    cols.forEach(function (col, i) { o[col] = String(ligne[i] === undefined ? '' : ligne[i]); });
+    return !test(o);
+  });
+  const n = brut.length - gardees.length;
+  if (!n) return;
+  MESURE_.ecritures++;
+  if (gardees.length) {
+    f.getRange(2, 1, gardees.length, cols.length).setValues(gardees.map(function (ligne) {
+      return cols.map(function (col, i) { const v = ligne[i] === undefined ? '' : String(ligne[i]); return v === '' ? '' : (col === 'lien' ? v : "'" + v); });
+    }));
+  }
+  f.deleteRows(gardees.length + 2, n);
   memoVider_(nom);
 }
 function retirer_(id, eventId) {
@@ -1928,11 +1970,23 @@ function lireImages_(lignes) {
   return sortie;
 }
 /** Suppression de lignes d'un onglet de photos sans lire les images. */
-function supprimerPhotosLeger_(nom, test) {
+function supprimerPhotosLeger_(nom, test, enBloc) {
   if (!classeur_().getSheetByName(nom)) return;
   MESURE_.ecritures++;
   const f = feuille_(nom), l = photosLeger_(nom, true);
-  for (let i = l.length - 1; i >= 0; i--) if (test(l[i])) f.deleteRow(l[i].ligne);
+  if (enBloc) {
+    // Les lignes à supprimer qui se suivent partent d'un seul coup (images intactes : rien n'est relu ni réécrit).
+    const aSupprimer = l.filter(test).map(function (x) { return x.ligne; }).sort(function (a, b) { return b - a; });
+    let i = 0;
+    while (i < aSupprimer.length) {
+      let j = i;
+      while (j + 1 < aSupprimer.length && aSupprimer[j + 1] === aSupprimer[j] - 1) j++;
+      f.deleteRows(aSupprimer[j], j - i + 1);
+      i = j + 1;
+    }
+  } else {
+    for (let i = l.length - 1; i >= 0; i--) if (test(l[i])) f.deleteRow(l[i].ligne);
+  }
   memoVider_(nom);
 }
 function photosParticipants_(eventId) {
@@ -2048,9 +2102,9 @@ function supprimerPhoto(token) { return verrou_(function () { supprimerPhotoDe_(
 function supprimerPhotoDe_(id) {
   supprimerPhotosLeger_('Photos participants', function (p) { return p.id === id; });
 }
-function supprimerPhotosEvenement_(eventId, aussiLogo) {
-  supprimerPhotosLeger_('Photos participants', function (p) { return p.event === eventId; });
-  if (aussiLogo) supprimerPhotosLeger_('Photos événement', function (p) { return p.event === eventId; });
+function supprimerPhotosEvenement_(eventId, aussiLogo, enBloc) {
+  supprimerPhotosLeger_('Photos participants', function (p) { return p.event === eventId; }, enBloc);
+  if (aussiLogo) supprimerPhotosLeger_('Photos événement', function (p) { return p.event === eventId; }, enBloc);
 }
 /** Logo ou photo de l'événement : demandé avec le lien personnel (participant·e) ou la clé (admin) ; l'appli le télécharge une seule fois et le garde. */
 function logoEvenement(acces, eventId) {
