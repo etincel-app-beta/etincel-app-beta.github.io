@@ -18,6 +18,7 @@
     '.ph-rond.flou svg{filter:blur(2.500px);opacity:.8}.ph-rond.gris{background:#d9d4cf;color:#8a8480}.ph-rond.logo{background-color:#fff}' +
     '.ph-rond.vide{background:var(--pale);color:var(--bt);border:1.500px dashed var(--bord2)}' +
     '.ph-rond.sel{outline:3px solid var(--bt);outline-offset:2px}' +
+    '.ph-rond.filigrane::after{content:"MASQUÉE";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(40,30,25,.38);color:#fff;font:700 .36em/1 sans-serif;letter-spacing:.06em;transform:rotate(-28deg) scale(1.25);text-shadow:0 0 3px rgba(0,0,0,.5);pointer-events:none}' +
     '.ph-oeil{position:absolute;right:-1px;bottom:-1px;width:40%;height:40%;border-radius:50%;background:#fff;color:#8a8480;display:flex;align-items:center;justify-content:center;border:1px solid var(--bord)}' +
     '.ph-cadre{position:relative;width:240px;height:240px;margin:8px auto;background:#222;border-radius:12px;overflow:hidden;touch-action:none;cursor:grab}' +
     '.ph-cadre img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;user-select:none;-webkit-user-drag:none;pointer-events:none}' +
@@ -317,7 +318,7 @@
     const a = d.moi.ph;
     const boite = el('div', '', ligne, {style: 'position:relative;flex:none;line-height:0'});  // porte la petite corbeille, en bas à droite du rond
     const r = rondPh(boite, {nom: d.moi.nom, etat: a ? 'flou' : 'initiale', alt: 'Ma photo'});
-    r.classList.add('clic');
+    r.classList.add('clic'); if (a && a.m) r.classList.add('filigrane');
     const t = el('div', '', ligne, {style: 'flex:1;min-width:0'});
     const n = el('b', d.moi.nom + ' ', t); el('span', '(MOI)', n, {style: 'color:#000'});
     el('div', a ? 'Ma photo de profil' : 'Ajouter ma photo de profil', t, {className: 'discret', style: 'font-size:13px'});
@@ -346,7 +347,7 @@
         supprimer: 'Supprimer ma photo', questionSupp: 'Supprimer ma photo ?',
         surSupprimer: () => appel('supprimerPhoto', [token], () => { delete mem[cle]; toast('Photo supprimée.'); profil(token); }),
         surEnregistrer: (img, v) => appel('enregistrerPhoto', [token, img, v], () => { delete mem[cle]; toast('Photo enregistrée.'); profil(token); }),
-        surVisib: v => appel('photoVisibilite', [token, v], () => { toast('Visibilité enregistrée.'); profil(token); })
+        surVisib: v => appel('photoVisibilite', [token, v], () => { toast('Visibilité enregistrée.'); profil(token, false, null, d2 => { if (d2.moi.ph) d2.moi.ph.v = v; }); })
       });
     };
     r.onclick = ouvrir; t.style.cursor = 'pointer'; t.onclick = ouvrir;
@@ -411,7 +412,7 @@
         if (zone.hidden) return;
         zone.textContent = '';
         const g = rondPh(zone, {nom: p.nom, etat: x || 'initiale', taille: 190, alt: 'Photo de ' + p.nom, avant: null});
-        g.style.margin = '4px auto'; zone.appendChild(g);
+        g.style.margin = '4px auto'; zone.appendChild(g); if (p.phm) g.classList.add('filigrane');
         el('div', p.phm ? 'Photo masquée : les autres participant·es ne reçoivent rien.' : 'Visible selon le choix de ' + p.nom + '.', zone, {className: 'discret', style: 'text-align:center'});
         const bas = el('div', '', zone, {className: 'actions'});
         rond('croix', 'Fermer', bas, fermer);
@@ -419,7 +420,7 @@
           const titre = (p.phm ? 'Rétablir la photo de ' : 'Masquer la photo de ') + p.nom;
           const bm = rond(p.phm ? 'voir' : 'masquer', titre, bas, () => demander(bas, titre + ' ?',
             p.phm ? p.nom + ' sera de nouveau visible selon son choix.' : 'Les autres participant·es ne la verront plus. ' + p.nom + ' la voit toujours, avec la mention « Masquée par l\'admin ». Une nouvelle photo lève le masquage.',
-            () => appel('adminMasquerPhoto', [P.admin, p.id, !p.phm], () => { toast(p.phm ? 'Photo rétablie.' : 'Photo masquée.'); admin(); })));
+            () => appel('adminMasquerPhoto', [P.admin, p.id, !p.phm], () => { toast(p.phm ? 'Photo rétablie.' : 'Photo masquée.'); (window.adminPersonnes || admin)(); })));
           bm.setAttribute('aria-label', titre);
         }
       }, () => { zone.textContent = 'Photo indisponible.'; });
