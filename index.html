@@ -1467,7 +1467,7 @@ function macaronSvg(o) {
   s += '<circle cx="' + hx + '" cy="' + hy + '" r="66" fill="url(#grandhalo)"/>';
   s += '<g clip-path="url(#rond)">';
   // étoiles du logo, placées de façon irrégulière, dans les couleurs de la charte qui ne servent pas au fond
-  const pos = [[28, 98, .25, 15], [172, 100, .21, -25], [36, 132, .18, 40], [164, 132, .19, 70], [46, 160, .18, 100], [152, 160, .22, 10]];  // un tiers de la taille d'origine
+  const pos = [[28, 98, .5, 15], [172, 100, .42, -25], [36, 132, .36, 40], [164, 132, .38, 70], [46, 160, .36, 100], [152, 160, .44, 10]];  // deux fois la taille précédente
   etoilesLogo().forEach((e, i) => {
     const p = pos[i], c = libres[i % libres.length];
     s = s.replace('</defs>', degradeDoux('lueur' + i, c, .5, 2.2) + '</defs>');
@@ -1479,7 +1479,9 @@ function macaronSvg(o) {
   const n = o.modules.length, c0 = 60 / n, x0 = 70, y0 = 64;
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (o.modules[i][j]) s += '<rect x="' + (x0 + j * c0).toFixed(2) + '" y="' + (y0 + i * c0).toFixed(2) + '" width="' + (c0 + .25).toFixed(2) + '" height="' + (c0 + .25).toFixed(2) + '" fill="#000"/>';
   const x = t => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  s += '<text font-size="15" font-weight="700" fill="' + tx + '" text-anchor="middle" font-family="Caveat,cursive"><textPath xlink:href="#arc" startOffset="50%">' + x(o.titre) + '</textPath></text>';
+  const titreCourt = String(o.titre || '').length > 52 ? String(o.titre).slice(0, 51).trim() + '…' : String(o.titre || '');  // au-delà, le titre sortirait de l'arc
+  const taillTitre = Math.max(8, Math.min(22.5, 215 / (Math.max(1, titreCourt.length) * 0.48))).toFixed(1);  // 150 % de l'ancienne taille, réduite seulement si le titre est trop long pour l'arc
+  s += '<text font-size="' + taillTitre + '" font-weight="700" fill="' + tx + '" text-anchor="middle" font-family="Caveat,cursive"><textPath xlink:href="#arc" startOffset="50%">' + x(titreCourt) + '</textPath></text>';
   if (o.orga) s += '<text x="100" y="149" font-size="11" font-weight="800" text-anchor="middle" fill="' + tx + '" font-family="Nunito,sans-serif">' + x(o.orga) + '</text>';
   (o.contacts || []).slice(0, 2).forEach((l, i) => { s += '<text x="100" y="' + (o.orga ? 161 + i * 10 : 152 + i * 10) + '" font-size="8.5" font-weight="800" text-anchor="middle" fill="' + tx + '" font-family="Nunito,sans-serif">' + x(l) + '</text>'; });
   return s + '</svg>';
