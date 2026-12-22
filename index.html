@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" href="favicon-64.png">
 <link rel="apple-touch-icon" href="icone-apple-180.png">
 <script src="config.js"></script>
-<script>window.PH_PRET=(function(){return fetch('options.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(o){return o&&o.photos===true?new Promise(function(ok){var s=document.createElement('script');s.src='photos.js';s.onload=function(){ok()};s.onerror=function(){ok()};document.head.appendChild(s)}):null}).catch(function(){return null})})();</script>
+<script>window.PH_PRET=(function(){return fetch('options.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(o){window.OPT=o||{};return o&&o.photos===true?new Promise(function(ok){var s=document.createElement('script');s.src='photos.js';s.onload=function(){ok()};s.onerror=function(){ok()};document.head.appendChild(s)}):null}).catch(function(){return null})})();</script>
 
 <script src="compteur.js"></script>
 
@@ -122,7 +122,7 @@ button[disabled]{opacity:.45}
 #attente[hidden]{display:none}
 </style>
 </head>
-<body><div id="bandeau-beta" style="position:sticky;top:0;z-index:50;background:#6d28d9;color:#fff;text-align:center;font:600 13px/1.3 system-ui,sans-serif;padding:5px 8px">BÊTA · version 5.0-bêta.2 · essais seulement</div>
+<body><div id="bandeau-beta" style="position:sticky;top:0;z-index:50;background:#6d28d9;color:#fff;text-align:center;font:600 13px/1.3 system-ui,sans-serif;padding:5px 8px">BÊTA · version 5.0-bêta.3 · essais seulement</div>
 <div id="outils">
 <button id="bProfil" type="button" hidden aria-label="Mon accès personnel" title="Mon accès"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg></button>
 <button id="bReglages" type="button" aria-label="Paramètres" title="Paramètres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
@@ -799,6 +799,56 @@ function rendreFormulaire(ev, eventId, cle, zone) {
     }
 }
 
+/** Interrupteur du fondateur (options.json, clé « ajoutManuel ») : l'ajout à la main est autorisé mode par mode ; par défaut collecte oui, mystère et lumière non. */
+function ajoutAutorise(mode) {
+  const o = (window.OPT || {}).ajoutManuel || {}, m = mode || 'mystere';
+  return m in o ? o[m] === true : m === 'collecte';
+}
+/** Admin : ajouter à la main une personne qui a donné ses coordonnées (un·e par un·e). Le formulaire reste ouvert pour la suivante. */
+function ajoutPersonne(ev, parent) {
+  const coll = ev.mode === 'collecte';
+  const zone = el('div', '', parent);
+  let ajoutees = 0;
+  const ouvrir = bouton('+ Ajouter une personne', zone, () => { ouvrir.hidden = true; formu.hidden = false; construire(); }, 'large');
+  ouvrir.style.cssText = 'background:#fff;color:var(--accent,#c0400d);border:2px solid currentColor;width:100%;margin:6px 0 10px';
+  const formu = el('div', '', zone, {className: 'deplie', hidden: true});
+  const construire = () => {
+    formu.textContent = '';
+    el('div', 'Ajouter une personne', formu, {className: 'sous', style: 'margin-top:0'});
+    const champs = {};
+    [['nom', 'Prénom ou pseudo', 'text'], ['pronoms', 'Pronoms (facultatif)', 'text'], ['mail', 'E-mail (facultatif)', 'email'], ['tel', 'Téléphone (facultatif)', 'tel']]
+      .filter(c => !(c[0] === 'pronoms' && (coll || (ev.champs || []).length)))
+      .forEach(([k, titre, type]) => { el('div', titre, formu); champs[k] = el('input', '', formu, {type}); });
+    el('div', 'Messagerie (facultatif)', formu);
+    champs.appli = el('select', '', formu);
+    ['', 'Snapchat', 'Signal', 'Telegram', 'Discord', 'Autre'].forEach(m => el('option', m || 'Choisir…', champs.appli, {value: m}));
+    champs.msg = el('input', '', formu, {type: 'text', placeholder: 'Identifiant ou pseudo'});
+    const lireReponses = !coll && (ev.champs || []).length ? champsLibres(ev.champs, formu) : () => [];
+    const coche = texte => {
+      const l = el('label', '', formu, {className: 'coche', style: 'display:block'});
+      const x = el('input', '', l, {type: 'checkbox'});
+      el('span', ' ' + texte, l);
+      return x;
+    };
+    const majeur = coll ? null : coche('Cette personne a 18 ans ou plus.');
+    const accord = coche(coll ? 'Cette personne m\'a donné son accord pour que ses coordonnées soient enregistrées.' : 'Cette personne a donné son accord pour apparaître dans la liste des participant·es.');
+    el('p', 'Si tu indiques son e-mail, elle reçoit un message de confirmation' + (coll ? ' avec la possibilité d\'effacer ses coordonnées.' : ' avec son lien personnel.'), formu, {className: 'discret', style: 'font-size:13px'});
+    const rf = el('div', '', formu, {className: 'actions', style: 'justify-content:flex-end'});
+    rond('croix', ajoutees ? 'Fermer' : 'Annuler', rf, () => { if (ajoutees) admin(); else { formu.hidden = true; ouvrir.hidden = false; } });
+    const ok = rond('coche', 'Ajouter cette personne', rf, () => {
+      if (majeur && !majeur.checked) return toast('Merci de confirmer que la personne a 18 ans ou plus.', true);
+      if (!accord.checked) return toast('Merci de cocher l\'accord de la personne.', true);
+      const f = {majeur: majeur ? majeur.checked : false, accord: accord.checked, reponses: lireReponses()};
+      Object.keys(champs).forEach(k => f[k] = champs[k].value);
+      ok.disabled = true;
+      google.script.run
+        .withSuccessHandler(() => { ajoutees++; toast((f.nom.trim() || 'La personne') + ' est ajoutée (' + ajoutees + ' ajoutée' + (ajoutees > 1 ? 's' : '') + ' ici). Tu peux saisir la suivante.'); construire(); })
+        .withFailureHandler(e => { ok.disabled = false; toast(e.message.replace(/^Error: /, ''), true); })
+        .adminInscrire(P.admin, ev.id, f);
+    });
+  };
+}
+
 /** Lien discret en bas des pages de fin : logo rond et accès à la page « En savoir plus ». */
 function logoBas(parent, droite) {
   const a = el('a', '', parent, {className: 'logobas' + (droite ? ' droite' : ''), href: 'savoir-plus.html'});
@@ -1275,10 +1325,16 @@ async function pdfQR(ev, qr, invitation) {
     doc.text(sts, 105, 72 + tt.length * 11 + 2, {align: 'center'});
     let yy = 72 + tt.length * 11 + 2 + sts.length * 7;
     if (ev.date) { doc.setFontSize(14); doc.text(jour(ev.date), 105, yy + 1, {align: 'center'}); yy += 8; }
+    if (ev.description) {
+      doc.setFontSize(13);
+      const dd = doc.splitTextToSize(ev.description, 170).slice(0, 4);
+      doc.text(dd, 105, yy + 3, {align: 'center'}); yy += 2 + dd.length * 5.6;
+    }
     y = yy + 2;
-    doc.addImage(image, 'PNG', 60, y, 90, 90);
+    const tq = Math.min(90, 226 - y);  // le QR rétrécit si la description est longue : tout reste au-dessus du bandeau gris
+    doc.addImage(image, 'PNG', 105 - tq / 2, y, tq, tq);
     doc.setTextColor(CT[0], CT[1], CT[2]); doc.setFontSize(21); doc.setFont(undefined, 'bold');
-    doc.text((lst.length > 1 ? 'Laisse-leur' : 'Laisse-lui') + ' tes coordonnées', 105, y + 102, {align: 'center'});
+    doc.text((lst.length > 1 ? 'Laisse-leur' : 'Laisse-lui') + ' tes coordonnées', 105, y + tq + 12, {align: 'center'});
     doc.setFont(undefined, 'normal');
   } else {
     const logo = await logoAffiche(true, 'rgb(' + CT.join(',') + ')');
@@ -1290,11 +1346,17 @@ async function pdfQR(ev, qr, invitation) {
     doc.setTextColor(61, 31, 20); doc.setFontSize(16);
     if (ev.date) doc.text(jour(ev.date), 105, 99 + titre.length * 10.5, {align: 'center'});
     y = 99 + titre.length * 10.5 + (ev.date ? 7 : 0);
-    doc.addImage(image, 'PNG', 65, y, 80, 80);
+    if (ev.description && !invitation) {
+      doc.setFontSize(13);
+      const dd = doc.splitTextToSize(ev.description, 170).slice(0, 4);
+      doc.text(dd, 105, y + 3, {align: 'center'}); y += 2 + dd.length * 5.6;
+    }
+    const tq = Math.min(80, 213 - y);  // le QR rétrécit si la description est longue
+    doc.addImage(image, 'PNG', 105 - tq / 2, y, tq, tq);
     doc.setFontSize(17);
-    doc.text(doc.splitTextToSize(invitation ? 'Scanne ce QR code pour demander à devenir co-admin' : 'Scanne ce QR code pour entrer dans l\'Étincel\' de ' + ev.nom, 170), 105, y + 92, {align: 'center'});
+    doc.text(doc.splitTextToSize(invitation ? 'Scanne ce QR code pour demander à devenir co-admin' : 'Scanne ce QR code pour entrer dans l\'Étincel\' de ' + ev.nom, 170), 105, y + tq + 12, {align: 'center'});
     doc.setFontSize(12);
-    doc.text(invitation ? 'Chaque demande est à valider par l\'équipe d\'organisation.' : 'Ouverture des mises en lien du ' + jour(ev.debut) + ' au ' + jour(ev.fin), 105, y + 108, {align: 'center'});
+    doc.text(invitation ? 'Chaque demande est à valider par l\'équipe d\'organisation.' : 'Ouverture des mises en lien du ' + jour(ev.debut) + ' au ' + jour(ev.fin), 105, y + tq + 28, {align: 'center'});
   }
   // Bandeau gris du bas : logo rond, texte, petit QR code (3 × 3 cm) vers la page « En savoir plus ».
   doc.setFillColor(236, 231, 226); doc.rect(0, 244, 210, 53, 'F');
@@ -1673,8 +1735,10 @@ function liste(data) {
   const mode = el('select', '', f);
   Object.keys(MODES).forEach(m => el('option', MODES[m][0], mode, {value: m}));
   const defMode = el('p', MODES.mystere[1], f, {className: 'discret'});
-  el('div', 'Date', f); const date = el('input', '', f, {type: 'date'});
-  const lSans = el('label', '', f, {className: 'coche', hidden: true});
+  el('div', 'Date', f);
+  const ligneDate = el('div', '', f, {style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap'});
+  const date = el('input', '', ligneDate, {type: 'date', style: 'width:150px;flex:none;padding-right:8px'});
+  const lSans = el('label', '', ligneDate, {className: 'coche', hidden: true, style: 'margin:0 0 6px'});
   const sansDate = el('input', '', lSans, {type: 'checkbox'});
   lSans.append(' Sans date');
   sansDate.onchange = () => { date.disabled = sansDate.checked; if (sansDate.checked) date.value = ''; };
@@ -1785,6 +1849,7 @@ function pageParticipants(data, ev) {
   const g = el('div', '', app, {className: 'carte'});
   const entete = el('div', '', g, {className: 'entete'});
   el('h3', 'Participant.es', entete);
+  if (ev.date && ev.etat !== 'clos' && ajoutAutorise(ev.mode)) ajoutPersonne(ev, g);
   if (!ev.participants.length) el('p', 'Personne n\'est encore inscrit·e.', g, {className: 'discret'});
   trierNoms(ev.participants).forEach(p => {
     const l = el('div', '', g, {className: 'ligne'});
@@ -1823,6 +1888,8 @@ function fiche(data, ev) {
     const id = el('div', '', app, {className: 'carte'});
     el('div', 'Nom et date', id, {className: 'sous', style: 'margin-top:0'});
     const nomEv = el('input', '', id, {value: ev.nom, maxLength: 80});
+    el('div', 'Description (reprise sur l\'affiche, facultatif)', id, {className: 'discret'});
+    const descEv = el('textarea', '', id, {rows: 2, maxLength: 200, value: ev.description || '', placeholder: 'Une phrase pour présenter l\'événement', style: 'font-family:inherit'});
     const dateEv = el('input', '', id, {type: 'date', value: ev.date});
     el('p', 'Les QR codes et les liens déjà donnés restent valables. Un QR code imprimé garde l\'ancienne date : pense à le réimprimer.', id, {className: 'discret', style: 'font-size:13px;margin:4px 0'});
     el('div', 'Mode de l\'Étincel\'', id, {className: 'sous'});
@@ -1846,14 +1913,15 @@ function fiche(data, ev) {
     const jours = el('input', '', g2, {type: 'number', min: 1, max: 365, value: ev.jours});
     const rr = el('div', '', id, {className: 'actions', style: 'justify-content:flex-end'});
     rond('croix', 'Annuler les modifications', rr, () => {
-      nomEv.value = ev.nom; dateEv.value = ev.date; if (sel) { sel.value = ev.mode || 'mystere'; sel.onchange(); }
+      nomEv.value = ev.nom; descEv.value = ev.description || ''; dateEv.value = ev.date; if (sel) { sel.value = ev.mode || 'mystere'; sel.onchange(); }
       delai.value = ev.delai || 0; jours.value = ev.jours; toast('Modifications annulées.');
     });
     const bEnr = rond('coche', 'Enregistrer', rr, () => {
       const file = [];
       const renomme = nomEv.value !== ev.nom || dateEv.value !== ev.date;
+      const descChangee = descEv.value !== (ev.description || '');
       const dureesChangees = String(delai.value) !== String(ev.delai || 0) || String(jours.value) !== String(ev.jours);
-      if (renomme) file.push(['adminRenommer', [P.admin, ev.id, nomEv.value, dateEv.value]]);
+      if (renomme || descChangee) file.push(['adminRenommer', [P.admin, ev.id, nomEv.value, dateEv.value, descEv.value]]);
       if (sel && sel.value !== (ev.mode || 'mystere')) file.push(['adminMode', [P.admin, ev.id, sel.value]]);
       if (dureesChangees) file.push(['adminDurees', [P.admin, ev.id, delai.value, jours.value]]);
       if (!file.length) { toast('Rien n\'a changé.'); return; }
@@ -1950,6 +2018,7 @@ function pageContacts(data, ev) {
   const bx = el('button', '', entete, {className: 'pilule'});
   bx.innerHTML = svgIcone(ICONES.telecharger) + 'Excel';
   bx.onclick = () => appel('adminExport', [P.admin, ev.id], l => exporter(ev, l));
+  if (ajoutAutorise('collecte')) ajoutPersonne(ev, g);
   if (!ev.participants.length) el('p', 'Aucun contact pour l\'instant.', g, {className: 'discret'});
   if (ev.participants.length) {
     const nbC = ev.participants.filter(p => p.contacte).length;
@@ -1988,8 +2057,11 @@ function ficheCollecte(data, ev) {
   const id = el('div', '', app, {className: 'carte'});
   el('div', 'Nom et date', id, {className: 'sous', style: 'margin-top:0'});
   const nomEv = el('input', '', id, {value: ev.nom, maxLength: 80});
-  const dateEv = el('input', '', id, {type: 'date', value: ev.date});
-  const lSans = el('label', '', id, {className: 'coche'});
+  el('div', 'Description (reprise sur l\'affiche, facultatif)', id, {className: 'discret'});
+  const descEv = el('textarea', '', id, {rows: 2, maxLength: 200, value: ev.description || '', placeholder: 'Une phrase pour présenter l\'événement', style: 'font-family:inherit'});
+  const ligneDate = el('div', '', id, {style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap'});
+  const dateEv = el('input', '', ligneDate, {type: 'date', value: ev.date, style: 'width:150px;flex:none;padding-right:8px'});
+  const lSans = el('label', '', ligneDate, {className: 'coche', style: 'margin:0 0 6px'});
   const sans = el('input', '', lSans, {type: 'checkbox', checked: !ev.date});
   lSans.append(' Sans date');
   dateEv.disabled = sans.checked;
@@ -2003,7 +2075,7 @@ function ficheCollecte(data, ev) {
     const sv = edSt.valeurs();
     if (sv.erreur) return toast(sv.erreur, true);
     const d = sans.checked ? '' : dateEv.value;
-    if (nomEv.value !== ev.nom || d !== ev.date) file.push(['adminRenommer', [P.admin, ev.id, nomEv.value, d]]);
+    if (nomEv.value !== ev.nom || d !== ev.date || descEv.value !== (ev.description || '')) file.push(['adminRenommer', [P.admin, ev.id, nomEv.value, d, descEv.value]]);
     file.push(['adminStructure', [P.admin, ev.id, sv.liste, cons.value]]);
     const suite = i => i < file.length ? appel(file[i][0], file[i][1], () => suite(i + 1)) : admin();
     suite(0);
