@@ -134,7 +134,7 @@ function noterMesure_(f, ms, ok) {
 function doPost(e) {
   let sortie;
   const t0 = Date.now(); let nom = '?', ok = true;
-  MESURE_ = { lectures: 0, ecritures: 0, props: 0, feuilles: 0 }; MEMO = {}; PROPS_ = null; REPERE_ = ''; QUOTAS_ = null; INDICE_ = '';
+  MESURE_ = { lectures: 0, ecritures: 0, props: 0, feuilles: 0 }; MEMO = {}; PROPS_ = null; REPERE_ = ''; QUOTAS_ = null; INDICE_ = ''; NOUVEAU_ = '';
   try {
     const q = JSON.parse(e.postData.contents); nom = String(q.f);
     INDICE_ = String(q.e || '').slice(0, 80);  // indice envoyé par la page (événement de la personne) : jamais une preuve, seulement l'onglet à ouvrir en premier
@@ -142,7 +142,7 @@ function doPost(e) {
     sortie = {ok: true, r: globalThis[q.f].apply(null, q.a || [])};
     sortie.p = actualise_(q, sortie.r);
   } catch (erreur) { ok = false; sortie = {ok: false, e: String(erreur && erreur.message || erreur)}; }
-  MEMO = null; INDICE_ = '';
+  MEMO = null; INDICE_ = ''; NOUVEAU_ = '';
   noterMesure_(nom, Date.now() - t0, ok);
   return ContentService.createTextOutput(JSON.stringify(sortie === undefined ? {ok: true} : sortie))
     .setMimeType(ContentService.MimeType.JSON);
@@ -398,6 +398,8 @@ function inscrire(eventId, f) {
       type = 'attente';
     }
     ajouter_('Participants', moi);
+    if (MEMO) { INDICE_ = ev.id; NOUVEAU_ = moi.id; }  // (seulement dans une demande de la page ; remis à zéro à la fin)
+    // l'écran qui suit s'ouvre sur le bon onglet, et sans relire les choix (personne n'en a encore fait)
     if (f.admin) masquer_(f.admin, moi);
     if (mode_(ev) === 'collecte') courrier = { type: 'collecte', mail: moi.mail, lien: moi.lien, orga: structNom_(ev), contact: contact_(ev) };
     else courrier = { type: type, mail: moi.mail, lien: moi.lien, nom: sujetEv_(ev), contact: contact_(ev) };
@@ -827,7 +829,7 @@ function monProfil_(token) {
     if (po.part && phs[moi.id]) res.moi.ph = { v: phs[moi.id].visib || 'tous', m: phs[moi.id].masque === '1' };
   }
   if (mode === 'collecte' || res.moi.statut) return res;  // jamais de liste d'autres personnes (ni avant d'avoir une place confirmée)
-  const choix = lire_('Choix').filter(function (c) { return c.event === ev.id; });
+  const choix = token === NOUVEAU_ ? [] : lire_('Choix').filter(function (c) { return c.event === ev.id; });  // personne qui vient de s'inscrire : aucun choix
   const refus = mode === 'lumiere' && etat === 'ouvert' ? lire_('Refus').filter(function (c) { return c.event === ev.id; }) : [];  // lu seulement quand il sert (mode lumière, événement ouvert)
   participantsDe_(ev.id)
     .filter(function (x) { return x.event === ev.id && x.id !== moi.id && statutEff_(x) === ''; })
@@ -956,8 +958,11 @@ function enregistrerChoix(token, ref, coches) {
     if (proposer && moi.pause === '2') throw new Error('Ta participation est suspendue par l\'équipe d\'organisation.');
     if (proposer && moi.pause === '1') throw new Error('Tu es en pause : réactive les demandes pour partager.');
     if (proposer && enPause_(cible)) throw new Error('Cette personne ne souhaite pas être contactée pour l\'instant.');
-    supprimer_('Choix', function (c) { return c.de === moi.id && c.vers === cible.id; });
-    supprimer_('Refus', function (c) { return c.de === moi.id && c.vers === cible.id; });
+    // On ne touche à une table que s'il y a vraiment une ligne à retirer (lecture gardée en mémoire, réutilisée ensuite).
+    const dejaChoix = function (c) { return c.de === moi.id && c.vers === cible.id; };
+    if (lire_('Choix').some(dejaChoix)) supprimer_('Choix', dejaChoix);
+    // « Refus » n'existe qu'en mode lumière (changer de mode n'est possible que sur un événement vide).
+    if (mode_(evenement_(moi.event)) === 'lumiere' && lire_('Refus').some(dejaChoix)) supprimer_('Refus', dejaChoix);
     const ligne = { event: moi.event, de: moi.id, vers: cible.id };
     CANAUX.forEach(function (k) { ligne[k] = coches[k] && moi[k] && !reserve_(moi, k) ? '1' : ''; });
     if (CANAUX.some(function (k) { return ligne[k]; })) ajouter_('Choix', ligne);
@@ -1674,7 +1679,7 @@ function lignes_(f, nom) {
 /* Mémoire le temps d'une seule demande, pour les écrans qui ne font que lire :
    ouvrir le tableur est lent, chaque onglet n'est alors lu qu'une fois. */
 let MEMO = null;
-let INDICE_ = '';
+let INDICE_ = '', NOUVEAU_ = '';
 function lectureSeule_(action) {
   if (MEMO) return action();  // déjà dans une demande qui garde ses lectures : on ne repart pas de zéro
   MEMO = {};
@@ -1726,7 +1731,16 @@ function ajouter_(nom, o) {
   f.appendRow(TABLES[nom].map(function (col) {
     return o[col] ? (col === 'lien' ? o[col] : "'" + o[col]) : '';
   }));
-  memoVider_(nom);
+  // La ligne ajoutée est aussi ajoutée à la copie gardée en mémoire (même forme qu'une lecture) : la suite de la demande
+  // n'a pas à relire la table. Si la copie n'existe pas, ou pour toute autre table liée, on oublie comme avant.
+  const cle = nom === 'Participants' ? 'Participants@' + o.event : nom;
+  if (MEMO && MEMO[cle]) {
+    const ligne = {};
+    TABLES[nom].forEach(function (col) { ligne[col] = o[col] === undefined || o[col] === null ? '' : String(o[col]); });
+    const garde = MEMO[cle];
+    memoVider_(nom);
+    MEMO[cle] = garde; garde.push(ligne);
+  } else memoVider_(nom);
 }
 function supprimer_(nom, test) {
   MESURE_.ecritures++;
