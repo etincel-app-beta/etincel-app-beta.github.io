@@ -395,7 +395,7 @@
     const p = o.p;
     lotAdmin(o.ev);
     const r = rondPh(w, {nom: p.nom, etat: p.phm ? 'gris' : p.ph ? 'flou' : 'initiale', alt: p.phm ? 'Photo masquée' : p.nom, avant: nomP});
-    if (p.phm) { const oe = document.createElement('span'); oe.className = 'ph-oeil'; oe.innerHTML = iconeSvg(ICO.masquer, 12); r.appendChild(oe); }
+    if (p.phm) { r.classList.add('filigrane'); const oe = document.createElement('span'); oe.className = 'ph-oeil'; oe.innerHTML = iconeSvg(ICO.masquer, 12); r.appendChild(oe); }
     if (!p.ph) return;
     r.classList.add('clic');
     const cle = 'a:' + o.ev.id + ':' + p.id + ':' + p.ph;
