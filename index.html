@@ -122,7 +122,7 @@ button[disabled]{opacity:.45}
 #attente[hidden]{display:none}
 </style>
 </head>
-<body><div id="bandeau-beta" style="position:sticky;top:0;z-index:50;background:#6d28d9;color:#fff;text-align:center;font:600 13px/1.3 system-ui,sans-serif;padding:5px 8px">BÊTA · version 5.0-bêta.5 · essais seulement</div>
+<body><div id="bandeau-beta" style="position:sticky;top:0;z-index:50;background:#6d28d9;color:#fff;text-align:center;font:600 13px/1.3 system-ui,sans-serif;padding:5px 8px">BÊTA · version 5.0-bêta.7 · essais seulement</div>
 <div id="outils">
 <button id="bProfil" type="button" hidden aria-label="Mon accès personnel" title="Mon accès"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg></button>
 <button id="bReglages" type="button" aria-label="Paramètres" title="Paramètres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
@@ -746,6 +746,7 @@ function rendreFormulaire(ev, eventId, cle, zone) {
     el('b', nomMode, pm); pm.append(' : ' + defMode);
     const contactOrga = [ev.stel, ev.smail].filter(Boolean).join(' · ');
     if (ev.complet && !cle) el('p', 'Cette Étincel\' est complète pour le moment. Tu peux t\'inscrire sur la liste d\'attente : si une place se libère, tu seras inscrit·e automatiquement.' + (contactOrga ? ' Contact : ' + contactOrga : ''), app, {style: 'font-weight:600'});
+    if (!ev.complet && !cle && ev.restantes !== null && ev.restantes !== undefined) el('p', 'Il reste ' + ev.restantes + (ev.restantes > 1 ? ' places.' : ' place.'), app, {style: 'font-weight:600'});
     const form = el('div', '', app, {className: 'carte'});
     const champs = {};
     const reserve = {mail: {valeur: false}, tel: {valeur: false}, msg: {valeur: false}};
@@ -1042,6 +1043,7 @@ function rendreProfil(d, token, nouveau, zone, avecMoi) {
     if (!d.moi.statut) el('p', d.event.etat === 'attente'
       ? 'Bienvenue ' + d.moi.nom + ', les mises en relation seront disponibles du ' + jour(d.event.debut) + ' au ' + jour(d.event.fin) + ' inclus. D\'ici là, tu peux déjà sélectionner avec qui tu souhaites entrer en relation, si iels se sont déjà inscrit·es. Vérifie-le avec l\'icône d\'actualisation, en haut à droite.'
       : 'Bienvenue ' + d.moi.nom + ', les mises en relation sont disponibles du ' + jour(d.event.debut) + ' au ' + jour(d.event.fin) + ' inclus.');
+    if (d.event.etat !== 'clos' && d.event.restantes !== null && d.event.restantes !== undefined) el('p', d.event.restantes === 0 ? 'Cette Étincel\' est complète.' : 'Places restantes : ' + d.event.restantes, app, {className: 'discret'});
     const messageLien = 'Mon lien personnel pour l\'Étincel\' « ' + d.event.nom + ' » du ' + jour(d.event.debut) + ', à garder pour moi :';
     const contactMoi = {courriel: courriel('', 'envoyerMonLien', [token]), mailConnu: !!d.moi.mail, tel: d.moi.tel, appli: d.moi.appli, msg: d.moi.msg};
     definirAcces('Mon lien personnel', P.url + '?api=' + P.api + '&p=' + token, messageLien, contactMoi);
@@ -1536,11 +1538,28 @@ function admin() {
     const role = data.principal ? 'Mon accès admin' : 'Mon accès co-admin';
     definirAcces(role, P.url + '?api=' + P.api + '&admin=' + P.admin, role + ', à garder pour moi :', {courriel: courriel('', 'envoyerMonAcces', [P.admin]), mailConnu: data.moiMail, nomModifiable: data.principal, photo: data.maPhoto, nomAff: data.nom});
     const ev = data.evenements.filter(x => x.id === ouvertId)[0];
-    if (ev && vue === 'partage') pagePartage(data, ev);
-    else if (ev && vue === 'participants') ev.mode === 'collecte' ? pageContacts(data, ev) : pageParticipants(data, ev);
-    else if (ev) fiche(data, ev);
-    else liste(data);
+    if (!ev) return liste(data);
+    // v5 étape 6 : les personnes d'un événement ne sont demandées qu'à son ouverture
+    avecParticipants(ev, () => {
+      if (vue === 'partage') pagePartage(data, ev);
+      else if (vue === 'participants') ev.mode === 'collecte' ? pageContacts(data, ev) : pageParticipants(data, ev);
+      else fiche(data, ev);
+    });
   });
+}
+function avecParticipants(ev, suite) {
+  if (ev.participants) return suite();
+  appel('adminParticipants', [P.admin, ev.id], r => { ev.participants = r.participants; ev.inscrits = r.inscrits; ev.monProfil = r.monProfil; suite(); });
+}
+/** Ligne d'information d'une carte d'événement. Les nombres arrivent juste après la liste (« … » en attendant). */
+function texteEv(ev) {
+  const nb = ev.nb, n = v => nb ? v : '…';
+  const demandes = ev.demandes.length ? ' · demandes co-admin à valider : ' + ev.demandes.length : '';
+  if (ev.mode === 'collecte') return 'Collecte · ' + (ev.date ? jour(ev.date) : 'sans date') + ' · contacts : ' + n(nb && nb.total) + demandes;
+  const att = nb && nb.attente ? ' (+' + nb.attente + ' en attente)' : '';
+  const r = nb ? nb.restantes : null;
+  const rest = r === null || r === undefined ? '' : ' · ' + (r === 0 ? 'complet' : r + (r > 1 ? ' places restantes' : ' place restante'));
+  return (ev.date ? jour(ev.date) : 'sans date') + ' · ' + ETATS[ev.etat] + ' · inscriptions : ' + n(nb && nb.inscrits) + att + (ev.max ? ' / ' + ev.max : '') + rest + demandes;
 }
 const ICONE_QR = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1 1h5v5H1zM2.2 2.2v2.6h2.6V2.2zM10 1h5v5h-5zM11.2 2.2v2.6h2.6V2.2zM1 10h5v5H1zM2.2 11.2v2.6h2.6v-2.6zM7 7h2v2H7zM10 10h2v2h-2zM13 10h2v2h-2zM10 13h2v2h-2zM13 13h2v2h-2zM7 1h2v2H7zM1 7h2v2H1zM12 7h3v2h-3zM7 10h2v2H7z"/></svg>';
 function bouton(texte, parent, action, classe) {
@@ -1689,6 +1708,7 @@ function liste(data) {
   if (!data.evenements.length) el('p', 'Aucun événement pour l\'instant.');
   const rang = ev => ev.etat === 'attente' ? 1 : ev.etat === 'clos' ? 2 : 0;
   const cle = ev => rang(ev) === 1 ? ev.debut : rang(ev) === 2 ? '' : (ev.fin || '9999');
+  const infos = [];
   data.evenements.slice().sort((x, y) => rang(x) - rang(y) || (rang(x) === 2 ? String(y.fin).localeCompare(String(x.fin)) : String(cle(x)).localeCompare(String(cle(y))))).forEach(ev => {
     const c = el('div', '', app, {className: 'carte ' + ['cours', 'avenir', 'passe'][rang(ev)]});
     const tete = el('div', '', c, {className: 'entete'});
@@ -1704,7 +1724,10 @@ function liste(data) {
     const remplir = t => {
       const z = el('div', '', c, {className: 'deplie evpanel'});
       if (boutonsEv[t]) boutonsEv[t].classList.add('ouvert');
-      dansPanneau(z, () => t === 'participants' ? (ev.mode === 'collecte' ? pageContacts : pageParticipants)(data, ev) : t === 'partage' ? pagePartage(data, ev) : fiche(data, ev));
+      avecParticipants(ev, () => {
+        if (!z.isConnected) return;  // le panneau a été refermé pendant le chargement
+        dansPanneau(z, () => t === 'participants' ? (ev.mode === 'collecte' ? pageContacts : pageParticipants)(data, ev) : t === 'partage' ? pagePartage(data, ev) : fiche(data, ev));
+      });
     };
     const bascule = t => () => {
       const etaitOuvert = depliee && depliee.id === ev.id && depliee.t === t;
@@ -1721,13 +1744,13 @@ function liste(data) {
       const bDup = rond('dupliquer', 'Dupliquer cet événement (sans les participant·es ni la date)', act, () =>
         demander(act, 'Dupliquer « ' + ev.nom + ' » ?', 'La copie garde les réglages, sans participant·es et sans date : les inscriptions s\'ouvrent quand tu choisis une date.', () => appel('adminDupliquer', [P.admin, ev.id], () => { toast('Étincel\' dupliquée.'); admin(); })));
     }
-    el('div', ev.mode === 'collecte' ? 'Collecte · ' + (ev.date ? jour(ev.date) : 'sans date') + ' · contacts : ' + ev.participants.length
-      : (ev.date ? jour(ev.date) : 'sans date') + ' · ' + ETATS[ev.etat] + ' · inscriptions : ' + ev.inscrits +
-      (ev.participants.some(x => x.statut === 'attente' || x.statut === 'offre') ? ' (+' + ev.participants.filter(x => x.statut === 'attente' || x.statut === 'offre').length + ' en attente)' : '') + (ev.max ? ' / ' + ev.max : '') +
-      (ev.demandes.length ? ' · demandes co-admin à valider : ' + ev.demandes.length : ''), c);
+    const info = el('div', '', c);
+    const maj = () => { info.textContent = texteEv(ev); };
+    maj(); infos.push({ev, maj});
     c.appendChild(act);
     if (depliee && depliee.id === ev.id) { const t0 = depliee.t; remplir(t0); }
   });
+  if (infos.length) google.script.run.withSuccessHandler(nb => { infos.forEach(x => { x.ev.nb = nb && nb[x.ev.id] || null; if (x.ev.nb) x.ev.monProfil = x.ev.nb.monProfil; x.maj(); }); }).withFailureHandler(() => {}).adminCompteurs(P.admin);
   boutonInstaller(app);
   if (data.version) {  // version du script, et mise à jour disponible (admin principal·e)
     const v = el('p', '', app, {className: 'discret', style: 'text-align:center;margin:34px 0 8px;line-height:1.7'});
