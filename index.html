@@ -1512,18 +1512,43 @@ function panneauMacaron(parent, ev, adresse) {
   arc.onclick = teinte;
   perso.onclick = () => { arc.hidden = false; [...rangee.children].forEach(x => x.classList.toggle('choisi', x === perso)); };
   dessiner();
+  // diamètre du macaron : les formats ronds courants des imprimeurs d'autocollants (Saxoprint : 40 à 100 mm, puis 140 mm ; on commence à 60 mm : en dessous, les plus petits textes passent sous 6 pt)
+  let diametre = 60;
+  el('b', 'Diamètre', zone, {style: 'display:block;margin-top:8px'});
+  const tailles = el('div', '', zone, {style: 'display:flex;flex-wrap:wrap;gap:6px;margin:6px 0'});
+  [60, 70, 80, 90, 100, 140].forEach(mm => {
+    const t = bouton(mm + ' mm', tailles, () => { diametre = mm; [...tailles.children].forEach(x => { x.style.outline = x === t ? '3px solid var(--bt)' : ''; x.style.outlineOffset = '2px'; }); }, 'pilule');
+    if (mm === diametre) { t.style.outline = '3px solid var(--bt)'; t.style.outlineOffset = '2px'; }
+  });
   const bas = el('div', '', zone, {className: 'actions'});
   rond('croix', 'Fermer', bas, () => zone.remove());
-  rond('telecharger', 'Télécharger le macaron (PDF)', bas, async () => {
+  rond('telecharger', 'Télécharger le macaron (2 PDF : à découper + imprimeur)', bas, async () => {
     if (!window.jspdf) return toast('Le module PDF n\'a pas pu se charger.', true);
-    const svg = macaronSvg(donnees());
-    const image = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
-    if (!image) return toast('Le macaron n\'a pas pu être fabriqué.', true);
-    const cv = document.createElement('canvas'); cv.width = cv.height = 1200; cv.getContext('2d').drawImage(image, 0, 0, 1200, 1200);
+    const d = donnees(), svg = macaronSvg(d), mm = diametre;
+    const vers = (code, px) => new Promise(ok => {
+      const i = new Image(); i.onload = () => { const cv = document.createElement('canvas'); cv.width = cv.height = px; cv.getContext('2d').drawImage(i, 0, 0, px, px); ok(cv.toDataURL('image/png')); };
+      i.onerror = () => ok(null); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(code);
+    });
+    const dpi600 = longueur => Math.round(longueur / 25.4 * 600);  // 600 dpi, comme l'exige l'imprimeur
+    const nom = 'Macaron Etincel ' + ev.nom.replace(/[^\p{L}\p{N} _-]/gu, '').trim();
+    // 1. Fichier à découper chez soi : page A4, macaron centré au diamètre choisi
+    const png1 = await vers(svg, dpi600(mm));
+    if (!png1) return toast('Le macaron n\'a pas pu être fabriqué.', true);
     const doc = new jspdf.jsPDF({format: 'a4'});
-    doc.addImage(cv.toDataURL('image/png'), 'PNG', 77, 20, 56, 56);  // 56 mm : taille courante des badges
-    doc.setFontSize(10); doc.setTextColor(110); doc.text('Macaron Ø 56 mm : à imprimer à 100 % puis à découper.', 105, 86, {align: 'center'});
-    doc.save('Macaron ' + ev.nom.replace(/[^\p{L}\p{N} _-]/gu, '') + '.pdf');
+    doc.addImage(png1, 'PNG', (210 - mm) / 2, 20, mm, mm);
+    doc.setFontSize(10); doc.setTextColor(110); doc.text('Macaron Ø ' + mm + ' mm : à imprimer à 100 % puis à découper.', 105, 30 + mm, {align: 'center'});
+    doc.save(nom + ' A DECOUPER.pdf');
+    // 2. Fichier imprimeur (Saxoprint) : carré de Ø + 4 mm (fond perdu 2 mm), couleur jusqu'au bord, contenu à 3 mm au moins de la découpe
+    const cote = mm + 4, T = cote / mm * 200, k = (mm - 6) / mm, W = 200 * k, o = (T - W) / 2;
+    const dedans = svg.replace('width="1200" height="1200"', 'x="' + o.toFixed(3) + '" y="' + o.toFixed(3) + '" width="' + W.toFixed(3) + '" height="' + W.toFixed(3) + '"');
+    const px2 = dpi600(cote);
+    const code2 = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ' + T.toFixed(3) + ' ' + T.toFixed(3) + '" width="' + px2 + '" height="' + px2 + '"><rect width="' + T.toFixed(3) + '" height="' + T.toFixed(3) + '" fill="' + d.couleur + '"/>' + dedans + '</svg>';
+    const png2 = await vers(code2, px2);
+    if (!png2) return toast('Le fichier imprimeur n\'a pas pu être fabriqué.', true);
+    const doc2 = new jspdf.jsPDF({unit: 'mm', format: [cote, cote], orientation: 'portrait'});
+    doc2.addImage(png2, 'PNG', 0, 0, cote, cote);
+    setTimeout(() => doc2.save(nom + ' IMPRIMEUR.pdf'), 600);  // un petit délai : le navigateur accepte ainsi deux téléchargements de suite
+    toast('Deux fichiers téléchargés : « A DECOUPER » et « IMPRIMEUR » (Ø ' + mm + ' mm, format ' + cote + ' × ' + cote + ' mm).');
   });
   return zone;
 }
