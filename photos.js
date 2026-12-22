@@ -32,11 +32,42 @@
     const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s);
   }
   const srv = (f, a) => new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(ko)[f](...a));
+  /* ---------- Photos des autres gardées sur le téléphone (bêta.8) ----------
+     Clé = personne + version de l'image : une photo changée ou supprimée a une autre version, l'ancienne n'est plus jamais demandée.
+     La photo n'est lue ici que si le serveur vient de dire qu'elle est visible pour moi (l'indicateur de version vient de lui).
+     Plafonnée (nombre, taille, 7 jours) pour ne pas encombrer le téléphone. */
+  const PHC = 'etincel_phc', PHC_N = 60, PHC_SIGNES = 900000, PHC_DUREE = 7 * 864e5;
+  let phc = null, phcMinuteur = 0;
+  function phcCharger() {
+    if (phc) return phc;
+    const l = lsLire(PHC), maintenant = Date.now();
+    phc = Array.isArray(l) ? l.filter(x => Array.isArray(x) && typeof x[0] === 'string' && typeof x[1] === 'string' && maintenant - x[2] < PHC_DUREE) : [];
+    return phc;
+  }
+  function memLire(k) {
+    if (mem[k] !== undefined) return mem[k];
+    if (!/^[pa]:/.test(k)) return undefined;
+    const x = phcCharger().find(y => y[0] === k);
+    if (!x) return undefined;
+    mem[k] = x[1];
+    return x[1];
+  }
+  function memEcrire(k, d) {
+    mem[k] = d;
+    if (!/^[pa]:/.test(k) || !d || typeof d !== 'string') return;
+    const l = phcCharger();
+    if (l.some(y => y[0] === k)) return;
+    l.push([k, d, Date.now()]);
+    let total = l.reduce((t, y) => t + y[1].length, 0);
+    while (l.length > PHC_N || total > PHC_SIGNES) total -= l.shift()[1].length;
+    clearTimeout(phcMinuteur); phcMinuteur = setTimeout(() => lsEcrire(PHC, l), 800);
+  }
   /** Une demande à la fois par clé : plusieurs affichages de la même image ne la téléchargent qu'une fois. */
   function unique(cle, faire) {
-    if (mem[cle] !== undefined) return Promise.resolve(mem[cle]);
+    const deja = memLire(cle);
+    if (deja !== undefined) return Promise.resolve(deja);
     if (attente[cle]) return attente[cle];
-    return (attente[cle] = faire().then(d => { mem[cle] = d; delete attente[cle]; return d; }, e => { delete attente[cle]; throw e; }));
+    return (attente[cle] = faire().then(d => { memEcrire(cle, d); delete attente[cle]; return d; }, e => { delete attente[cle]; throw e; }));
   }
   const lsLire = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const lsEcrire = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* plein : sans importance */ } };
@@ -69,13 +100,13 @@
   /** Photos reçues en un seul lot (une demande pour toute la liste) : chaque rond en attente se remplit à l'arrivée. */
   const enAttente = {}, lotEnCours = {};
   function lot(fonction, args, versions, cle, ids) {
-    const manque = ids.filter(id => mem[cle(id)] === undefined && !lotEnCours[cle(id)]);
+    const manque = ids.filter(id => memLire(cle(id)) === undefined && !lotEnCours[cle(id)]);
     if (!manque.length) return;
     manque.forEach(id => { lotEnCours[cle(id)] = 1; });
     srv(fonction, args(manque)).then(m => {
       manque.forEach(id => {
         const k = cle(id); delete lotEnCours[k];
-        if (m && m[id]) { mem[k] = m[id]; (enAttente[k] || []).forEach(r => r.montrer(m[id])); delete enAttente[k]; }
+        if (m && m[id]) { memEcrire(k, m[id]); (enAttente[k] || []).forEach(r => r.montrer(m[id])); delete enAttente[k]; }
       });
     }, () => manque.forEach(id => { delete lotEnCours[cle(id)]; }));
   }
@@ -98,7 +129,7 @@
     let grand = false, charge = false;
     const taille = g => { const t = g ? 190 : 48; r.style.width = r.style.height = t + 'px'; };
     const montrer = d => { charge = true; r.etat(d); };
-    if (mem[cle]) montrer(mem[cle]); else { (enAttente[cle] = enAttente[cle] || []).push(r); r.montrer = montrer; }
+    if (memLire(cle)) montrer(mem[cle]); else { (enAttente[cle] = enAttente[cle] || []).push(r); r.montrer = montrer; }
     r.onclick = () => {
       if (!charge) {  // le lot n'est pas encore arrivé : on demande cette photo seule
         r.style.opacity = '.6';
@@ -369,7 +400,7 @@
     const cle = 'a:' + o.ev.id + ':' + p.id + ':' + p.ph;
     let charge = false;
     const montrer = d => { charge = true; r.etat(d); };
-    if (mem[cle]) montrer(mem[cle]); else { (enAttente[cle] = enAttente[cle] || []).push(r); r.montrer = montrer; }
+    if (memLire(cle)) montrer(mem[cle]); else { (enAttente[cle] = enAttente[cle] || []).push(r); r.montrer = montrer; }
     const zone = el('div', '', l, {hidden: true});
     const fermer = () => { zone.hidden = true; zone.textContent = ''; zone.className = ''; r.classList.remove('sel'); libererExclusif(fermer); };
     r.onclick = () => {
