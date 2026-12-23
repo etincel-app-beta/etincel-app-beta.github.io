@@ -1759,12 +1759,30 @@ function adminPersonnes() {
 let REGL = {};
 const optionOK = code => { const o = (REGL.options || {})[code]; return o === undefined ? true : !!o; };
 const tarifOption = code => (REGL.tarifs || []).filter(t => t.code === code)[0] || {};
-const sommeOptions = codes => codes.reduce((n, c) => n + (Number(tarifOption(c).prix) || 0), 0);
+/** Ce que l'admin possède déjà : une option, une limite, un palier (ses limites sont atteintes) ou le pack de son profil. */
+function tarifPossede(t) {
+  const o = REGL.options || {}, a = o[t.code];
+  if (t.type === 'nombre') return Number(a) > 0;
+  if (t.type === 'palier') { const k = Object.keys(t.valeurs || {}); return k.length > 0 && k.every(c => Number(o[c]) >= t.valeurs[c]); }
+  if (t.type === 'pack') return REGL.profil === t.titre;
+  return !!a;
+}
+/** Migration : pour un palier ou un pack, ce que l'admin a déjà payé (son plus grand palier, ou le pack de son profil) est déduit du prix. */
+function creditPour(t) {
+  if (t.type !== 'pack' && t.type !== 'palier') return {montant: 0, de: ''};
+  const tous = REGL.tarifs || [];
+  const cand = tous.filter(u => u.type === 'palier' && tarifPossede(u));
+  if (t.type === 'pack') cand.push(...tous.filter(u => u.type === 'pack' && u.titre === REGL.profil));
+  const m = cand.filter(u => u.code !== t.code).sort((x, y) => (Number(y.prix) || 0) - (Number(x.prix) || 0))[0];
+  return m ? {montant: Number(m.prix) || 0, de: m.titre} : {montant: 0, de: ''};
+}
+const prixNet = t => Math.max(0, (Number(t.prix) || 0) - creditPour(t).montant);
+const sommeOptions = codes => codes.reduce((n, c) => n + prixNet(tarifOption(c)), 0);
 const montantTxt = n => (Math.round(n * 100) / 100).toString().replace('.', ',');
 /** Message d'une option indisponible : le texte et les boutons (e-mail ou règlement) viennent de l'onglet « Messages » du Sheet de gestion. */
 function messageOptions(codes, zone, general) {
   zone.textContent = '';
-  const titres = codes.map(c => tarifOption(c).titre || c).join(', ');
+  const titres = codes.map(c => { const t = tarifOption(c), cr = creditPour(t); return (t.titre || c) + (cr.de ? ' (migration depuis ' + cr.de + ')' : ''); }).join(', ');
   const total = sommeOptions(codes);
   const duGeneral = (REGL.messages || []).filter(m => m.option === 'general'), desOptions = (REGL.messages || []).filter(m => codes.indexOf(m.option) >= 0);
   const msgs = general ? (duGeneral.length ? duGeneral : desOptions) : (desOptions.length ? desOptions : duGeneral);
@@ -1918,23 +1936,47 @@ function carteOptions(parent) {
     const msg = el('div', '', document.createElement('div'), {hidden: true});
     const total = el('p', '', document.createElement('div'), {style: 'font-weight:600;margin:8px 0 4px', hidden: true});
     const bAjout = bouton('Ajouter', document.createElement('div'), () => { msg.hidden = false; messageOptions(choisies, msg, true); }, 'large');
-    tarifs.forEach(t => {
-      const a = (REGL.options || {})[t.code];
-      const possede = t.type === 'nombre' ? Number(a) > 0 : !!a;
-      const l = el('label', '', zone, {className: 'coche', style: 'display:block;margin:6px 0;opacity:' + (possede ? '1' : '.55')});
-      const ligne = el('div', '', l, {style: 'display:flex;align-items:center;gap:8px'});
-      const x = el('input', '', ligne, {type: 'checkbox', checked: possede, disabled: possede});
-      el('b', t.titre + (t.type === 'nombre' ? ' : ' + a : ''), ligne);
-      if (!possede && t.prix) el('span', montantTxt(t.prix) + ' €' + (t.periode && t.periode !== 'unique' ? ' ' + t.periode : ''), ligne, {style: 'margin-left:auto;white-space:nowrap;font-weight:600'});
-      if (t.description) el('small', t.description, l, {style: 'display:block;font-weight:400;margin:0 0 0 26px'});
-      if (!possede) x.onchange = () => {
-        const i = choisies.indexOf(t.code);
-        if (x.checked && i < 0) choisies.push(t.code); else if (!x.checked && i >= 0) choisies.splice(i, 1);
-        l.style.opacity = x.checked ? '1' : '.55';
-        const n = sommeOptions(choisies);
-        total.hidden = !n; total.textContent = 'Total : ' + montantTxt(n) + ' €';
-        msg.hidden = true;
-      };
+    const lignes = {};
+    const possedeTarif = tarifPossede;
+    const decocher = code => {
+      const o = lignes[code]; if (!o || !o.x.checked) return;
+      o.x.checked = false; o.l.style.opacity = '.55';
+      const i = choisies.indexOf(code); if (i >= 0) choisies.splice(i, 1);
+    };
+    const SECTIONS = [['Options', u => u.type === 'oui/non'], ['Limites actuelles', u => u.type === 'nombre'], ['Paliers de volume', u => u.type === 'palier'], ['Packs', u => u.type === 'pack']];
+    SECTIONS.forEach(([titreSection, filtre]) => {
+      const liste = tarifs.filter(filtre).filter(t => t.type !== 'pack' || possedeTarif(t) || prixNet(t) > 0);
+      if (!liste.length) return;
+      el('h4', titreSection, zone, {style: 'margin:14px 0 4px;font-size:14px'});
+      liste.forEach(t => {
+        const a = (REGL.options || {})[t.code];
+        const possede = possedeTarif(t);
+        const l = el('label', '', zone, {className: 'coche', style: 'display:block;margin:6px 0;opacity:' + (possede ? '1' : '.55')});
+        const ligne = el('div', '', l, {style: 'display:flex;align-items:center;gap:8px'});
+        const x = el('input', '', ligne, {type: 'checkbox', checked: possede, disabled: possede});
+        el('b', t.titre + (t.type === 'nombre' ? ' : ' + a : ''), ligne);
+        const cr = possede ? {de: ''} : creditPour(t);
+        if (!possede && t.prix) el('span', montantTxt(prixNet(t)) + ' €' + (t.periode && t.periode !== 'unique' ? ' ' + t.periode : ''), ligne, {style: 'margin-left:auto;white-space:nowrap;font-weight:600'});
+        if (t.description) el('small', t.description, l, {style: 'display:block;font-weight:400;margin:0 0 0 26px'});
+        if (cr.de) el('small', 'Migration depuis ' + cr.de, l, {style: 'display:block;font-weight:600;margin:0 0 0 26px'});
+        if (!possede) {
+          lignes[t.code] = {x, l};
+          x.onchange = () => {
+            if (x.checked) {
+              if (t.type === 'pack') tarifs.forEach(u => { if (u.code !== t.code) decocher(u.code); });
+              else {
+                if (t.type === 'palier') tarifs.forEach(u => { if (u.type === 'palier' && u.code !== t.code) decocher(u.code); });
+                tarifs.forEach(u => { if (u.type === 'pack') decocher(u.code); });
+              }
+              if (choisies.indexOf(t.code) < 0) choisies.push(t.code);
+            } else { const i = choisies.indexOf(t.code); if (i >= 0) choisies.splice(i, 1); }
+            l.style.opacity = x.checked ? '1' : '.55';
+            const n = sommeOptions(choisies);
+            total.hidden = !n; total.textContent = 'Total : ' + montantTxt(n) + ' €';
+            msg.hidden = true;
+          };
+        }
+      });
     });
     zone.append(total, bAjout, msg);
   };
