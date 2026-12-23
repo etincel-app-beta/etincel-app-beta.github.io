@@ -124,6 +124,8 @@
 .voile{position:fixed;inset:0;z-index:60;background:rgba(40,20,10,.5);display:flex;align-items:flex-start;justify-content:center;padding:120px 18px 0}
 .voile .carte{width:100%;max-width:420px;margin:0}
 .pilule{display:inline-flex;align-items:center;gap:6px;margin:0;padding:9px 16px;font-size:14px}
+.pilule.fmt{padding:6px 14px;font-size:13px}
+.pilule.fmt:not(.ouvert){background:var(--pale);color:var(--bt);border:1px solid var(--bord2);box-shadow:none}
 button[disabled]{opacity:.45}
 #attente{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:50;background:var(--texte);color:#fff;padding:10px 20px;border-radius:24px;font-weight:bold;box-shadow:0 4px 14px #0004}
 #attente[hidden]{display:none}
@@ -1254,8 +1256,8 @@ let FORMAT_EXPORT = 'xlsx';
 function choixFormatExport(parent) {
   const ligne = el('div', '', parent, {style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:2px 0 8px'});
   el('span', 'Format :', ligne, {className: 'discret'});
-  const bs = [['xlsx', 'Excel (.xlsx)'], ['csv', 'CSV (.csv)']].map(([f, t]) => {
-    const b = el('button', t, ligne, {className: 'pilule', type: 'button'});
+  const bs = [['xlsx', '.xlsx'], ['csv', '.csv']].map(([f, t]) => {
+    const b = el('button', t, ligne, {className: 'pilule fmt', type: 'button', title: f === 'xlsx' ? 'Excel' : 'CSV'});
     b.onclick = () => { FORMAT_EXPORT = f; bs.forEach(x => x.b.classList.toggle('ouvert', x.f === f)); };
     return {b, f};
   });
@@ -1566,8 +1568,9 @@ function panneauMacaron(parent, ev, adresse, verrou) {
   el('b', 'Diamètre', zone, {style: 'display:block;margin-top:8px'});
   const tailles = el('div', '', zone, {style: 'display:flex;flex-wrap:wrap;gap:6px;margin:6px 0'});
   [60, 70, 80, 90, 100, 140].forEach(mm => {
-    const t = bouton(mm + ' mm', tailles, () => { diametre = mm; [...tailles.children].forEach(x => { x.style.outline = x === t ? '3px solid var(--bt)' : ''; x.style.outlineOffset = '2px'; }); }, 'pilule');
-    if (mm === diametre) { t.style.outline = '3px solid var(--bt)'; t.style.outlineOffset = '2px'; }
+    const t = bouton(mm + ' mm', tailles, () => { diametre = mm; [...tailles.children].forEach(x => { x.style.outline = x === t ? '2px solid var(--bt)' : ''; x.style.outlineOffset = '1px'; }); }, 'pilule');
+    t.style.fontSize = '12px'; t.style.padding = '4px 10px';
+    if (mm === diametre) { t.style.outline = '2px solid var(--bt)'; t.style.outlineOffset = '1px'; }
   });
   const bas = el('div', '', zone, {className: 'actions'});
   rond('croix', 'Fermer', bas, () => zone.remove());
@@ -1582,10 +1585,11 @@ function panneauMacaron(parent, ev, adresse, verrou) {
       const i = new Image(); i.onload = () => { const cv = document.createElement('canvas'); cv.width = cv.height = px; cv.getContext('2d').drawImage(i, 0, 0, px, px); ok(cv.toDataURL('image/png')); };
       i.onerror = () => ok(null); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(code);
     });
-    const dpi600 = longueur => Math.round(longueur / 25.4 * 600);  // 600 dpi, comme l'exige l'imprimeur
+    const dpi300 = longueur => Math.round(longueur / 25.4 * 300);  // fichier A4 à découper chez soi : 300 dpi suffisent, PDF léger
+    const dpi600 = longueur => Math.round(longueur / 25.4 * 600);  // fichier imprimeur : 600 dpi, comme l'exige l'imprimeur
     const nom = 'Macaron Etincel ' + ev.nom.replace(/[^\p{L}\p{N} _-]/gu, '').trim();
     // 1. Fichier à découper chez soi : page A4, macaron centré au diamètre choisi
-    const png1 = await vers(svg, dpi600(mm));
+    const png1 = await vers(svg, dpi300(mm));
     if (!png1) return toast('Le macaron n\'a pas pu être fabriqué.', true);
     const doc = new jspdf.jsPDF({format: 'a4'});
     doc.addImage(png1, 'PNG', (210 - mm) / 2, 20, mm, mm);
@@ -2246,15 +2250,20 @@ function pageParticipants(data, ev) {
       if (!choixX.hidden) { choixX.hidden = true; bx.classList.remove('ouvert'); return; }
       choixX.hidden = false; bx.classList.add('ouvert');
     }, 'large');
-    bx.innerHTML = svgIcone(ICONES.tableur).replace('<svg ', '<svg width="18" height="18" style="vertical-align:-3px;margin-right:6px" ') + 'Télécharger la liste';
+    bx.innerHTML = svgIcone(ICONES.tableur).replace('<svg ', '<svg width="18" height="18" style="vertical-align:-3px;margin-right:6px" ') + 'Télécharger';
     const verrouX = !optionOK(codeExport(ev.mode));
     const choixX = el('div', '', app, {className: 'deplie', hidden: true});
-    choixFormatExport(choixX);
+    const ligneX = choixFormatExport(choixX);
+    const lancer = tous => { choixX.hidden = true; bx.classList.remove('ouvert'); appel('adminExport', tous ? [P.admin, ev.id, true] : [P.admin, ev.id], l => exporter(ev, l, tous)); };
+    if (!aAccord) {   // un seul choix possible : le bouton « Télécharger » est sur la ligne des pastilles
+      const bT = el('button', 'Télécharger', ligneX, {className: 'pilule', type: 'button', style: 'margin-left:auto'});
+      bT.onclick = () => lancer(true);
+    }
     const choix = (texte, aide, tous) => {
       const b = bouton('', choixX, () => { choixX.hidden = true; bx.classList.remove('ouvert'); appel('adminExport', tous ? [P.admin, ev.id, true] : [P.admin, ev.id], l => exporter(ev, l, tous)); }, 'large');
       el('b', texte, b); el('small', aide, b, {style: 'display:block;font-weight:400;margin-top:2px'});
     };
-    choix('Tous les inscrit·es', 'La liste complète avec leurs coordonnées, utile avant l\'événement. Une colonne indique qui est d\'accord pour les prochains événements.', true);
+    if (aAccord) choix('Tous les inscrit·es', 'La liste complète avec leurs coordonnées, utile avant l\'événement. Une colonne indique qui est d\'accord pour les prochains événements.', true);
     if (aAccord) choix('Seulement celles et ceux d\'accord pour la suite', 'Avec leurs coordonnées : ils ont accepté d\'être prévenu·es des prochains événements.', false);
     if (verrouX) verrouOption(codeExport(ev.mode), bx, choixX);
   }
@@ -2365,7 +2374,7 @@ function fiche(data, ev) {
     const ch = el('div', '', app, {className: 'carte'});
     el('h3', 'Lignes libres', ch);
     if (!optionOK('champs')) { const zl = el('div', '', ch, {className: 'deplie'}); messageOptions(['champs'], zl); }
-    el('p', 'Un titre seul s\'affiche en couleur et en gras. Coche « Texte » pour une zone de réponse (200 signes, 3 lignes), ou « Case » pour une case à cocher. Une seule des deux par ligne. Ces lignes remplacent le champ « pronoms ».', ch, {className: 'discret', style: 'font-size:13px'});
+    el('p', 'Un titre seul s\'affiche en couleur et en gras. Coche « Texte » pour une zone de réponse (200 signes, 3 lignes), ou « Case » pour une case à cocher. Une seule des deux par ligne. Exemple : Pronom, Âge, Commune, Passion…', ch, {className: 'discret', style: 'font-size:13px'});
     const lignesC = el('div', '', ch);
     const liste = (ev.champs || []).map(c => ({t: c.t, k: c.k}));
     const dessiner = () => {
@@ -2437,8 +2446,8 @@ function pageContacts(data, ev) {
   const bx = el('button', '', entete, {className: 'pilule'});
   bx.innerHTML = svgIcone(ICONES.telecharger) + 'Télécharger';
   const zFormat = el('div', '', g, {className: 'deplie', hidden: true});
-  choixFormatExport(zFormat);
-  const bTel = el('button', 'Télécharger la liste', zFormat, {className: 'pilule', type: 'button'});
+  const ligneFmt = choixFormatExport(zFormat);
+  const bTel = el('button', 'Télécharger', ligneFmt, {className: 'pilule', type: 'button', style: 'margin-left:auto'});
   bTel.onclick = () => appel('adminExport', [P.admin, ev.id], l => exporter(ev, l));
   bx.onclick = () => { zFormat.hidden = !zFormat.hidden; };
   verrouOption(codeExport('collecte'), bx, zFormat);
