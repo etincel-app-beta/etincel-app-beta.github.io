@@ -449,7 +449,7 @@ function retrouverLien(mail, eventId) {
   if (recents.length >= 3) return true;  // au plus 3 envois par heure, par adresse et par événement
   const evs = {};
   lire_('Evenements').forEach(function (ev) { evs[ev.id] = ev; });
-  const siennes = lire_('Participants').filter(function (x) {
+  const siennes = participantsHorsCollecte_().filter(function (x) {
     return x.mail && x.mail.toLowerCase() === m && x.lien && evs[x.event] && mode_(evs[x.event]) !== 'collecte';
   }).sort(function (x, y) { return String(y.cree).localeCompare(String(x.cree)); });
   if (!siennes.length) return true;
@@ -492,7 +492,7 @@ function retrouverLienTel(tel, eventId) {
   if (!limiter('RT_TOUS', 20, 3600000)) return true;  // et 20 par heure au total : l'admin n'est pas inondé
   const evs = {};
   lire_('Evenements').forEach(function (ev) { evs[ev.id] = ev; });
-  const siennes = lire_('Participants').filter(function (x) {
+  const siennes = participantsHorsCollecte_().filter(function (x) {
     return x.tel && telNorm_(x.tel) === n && x.lien && evs[x.event] && mode_(evs[x.event]) !== 'collecte';
   }).sort(function (x, y) { return String(y.cree).localeCompare(String(x.cree)); });
   if (!siennes.length) return true;
@@ -522,7 +522,7 @@ function rejoindreEvenement(token, eventId) {
     const m = (src.mail || '').toLowerCase();
     if (!mailValide_(m)) throw new Error('Ce lien n\'est plus valable.');
     const parMail = function () {
-      return lire_('Participants').filter(function (x) { return x.mail && x.mail.toLowerCase() === m; });
+      return participantsHorsCollecte_().filter(function (x) { return x.mail && x.mail.toLowerCase() === m; });
     };
     let courant = token;
     if (eventId) {
@@ -1206,15 +1206,13 @@ function adminMode(cle, eventId, mode) {
     const nouveau = mode === 'lumiere' ? 'lumiere' : mode === 'collecte' ? 'collecte' : 'mystere';
     if (nouveau === mode_(ev)) return true;
     const inscrits = participantsDe_(eventId).filter(function (x) { return x.event === eventId; }).length;
-    const clics = lire_('Choix').concat(lire_('Refus')).some(function (c) { return c.event === eventId; });
+    // Sans inscrit·e, personne n'a pu cliquer : on ne lit alors ni les choix ni les refus.
+    const clics = inscrits > 0 && lire_('Choix').concat(lire_('Refus')).some(function (c) { return c.event === eventId; });
     if (inscrits > 0 && (nouveau === 'collecte' || mode_(ev) === 'collecte')) throw new Error('Le mode ne peut plus changer : des personnes sont déjà inscrites.');
     if (clics) throw new Error('Le mode ne peut plus changer : des participant·es ont déjà lancé leur étincelle.');
-    modifier_('Evenements', eventId, 'mode', nouveau);
+    if (nouveau === 'collecte') modifierPlusieurs_('Evenements', eventId, { mode: nouveau, mention: 'ephemere', delai: '0', jours: '365', max: '' });
+    else modifier_('Evenements', eventId, 'mode', nouveau);
     if (nouveau === 'collecte') {
-      modifier_('Evenements', eventId, 'mention', 'ephemere');
-      modifier_('Evenements', eventId, 'delai', '0');
-      modifier_('Evenements', eventId, 'jours', '365');
-      modifier_('Evenements', eventId, 'max', '');
       if (classeur_().getSheetByName('Photos événement')) ligneEv_(eventId, { part: '' });
     }
     return true;
@@ -1376,7 +1374,7 @@ function adminRetirer(cle, participantId, bannir) {
     if (!bannir) { retirer_(cible.id, cible.event); entretien_(cible.event); return true; }
     ajouter_('Bannis', cible);
     const touches = {};
-    lire_('Participants').filter(function (x) { return memePersonne_(x, cible); })
+    participantsHorsCollecte_().filter(function (x) { return memePersonne_(x, cible); })
       .forEach(function (x) { touches[x.event] = true; retirer_(x.id, x.event); });
     Object.keys(touches).forEach(function (e) { try { entretien_(e); } catch (er) {} });
     return true;
@@ -1405,7 +1403,7 @@ function adminEvenementsDe(cle, participantId) {
   const cible = participant_(participantId);
   if (!peut_(r, cible.event)) throw new Error('Cet accès est réservé à l\'équipe d\'organisation.');
   const evenements = lire_('Evenements').filter(function (ev) { return peut_(r, ev.id); });
-  const gens = lire_('Participants');
+  const gens = participantsDesEvenements_(evenements);
   return evenements.map(function (ev) {
     const x = gens.filter(function (g) { return g.event === ev.id && (g.id === cible.id || memePersonne_(g, cible)); })[0];
     return x ? { nom: ev.nom, date: ev.date, etat: etat_(ev), suspendu: x.pause === '2', ici: ev.id === cible.event } : null;
@@ -1707,6 +1705,19 @@ function ongletBrut_(ev) {
 function ongletPourModifier_(ev, f) {
   return MEMO ? ongletBrut_(ev) : lignes_(f, 'Participants');
 }
+/** Les participants des événements qui ne sont pas des collectes (là où on cherche une personne par son mail ou son téléphone) :
+    on lit onglet par onglet, chacun une seule fois pour toute la demande, et les collectes ne sont pas ouvertes. */
+function participantsHorsCollecte_() {
+  if (!MEMO) return lire_('Participants');
+  return lire_('Evenements').filter(function (ev) { return mode_(ev) !== 'collecte' && feuilleEvenement_(ev); })
+    .reduce(function (tout, ev) { return tout.concat(ongletBrut_(ev)); }, []);
+}
+/** Les participants des événements donnés (même principe : un onglet par événement, lu une seule fois). */
+function participantsDesEvenements_(evs) {
+  if (!MEMO) return lire_('Participants');
+  return evs.filter(function (ev) { return feuilleEvenement_(ev); })
+    .reduce(function (tout, ev) { return tout.concat(ongletBrut_(ev)); }, []);
+}
 /** Les participants d'un seul événement : on ne lit que l'onglet de cet événement (au lieu de tous les événements). */
 function participantsDe_(eventId) {
   const filtre = function (liste) { return liste.filter(function (x) { return x.event === eventId; }); };
@@ -1734,7 +1745,15 @@ function ajouter_(nom, o) {
   // La ligne ajoutée est aussi ajoutée à la copie gardée en mémoire (même forme qu'une lecture) : la suite de la demande
   // n'a pas à relire la table. Si la copie n'existe pas, ou pour toute autre table liée, on oublie comme avant.
   const cle = nom === 'Participants' ? 'Participants@' + o.event : nom;
-  if (MEMO && MEMO[cle]) {
+  if (MEMO && nom === 'Participants') {
+    // Seul cet onglet change : les copies des autres onglets restent valables ; la copie « tous les onglets » est oubliée.
+    delete MEMO.Participants;
+    if (MEMO[cle]) {
+      const ligneP = {};
+      TABLES[nom].forEach(function (col) { ligneP[col] = o[col] === undefined || o[col] === null ? '' : String(o[col]); });
+      MEMO[cle].push(ligneP);
+    }
+  } else if (MEMO && MEMO[cle]) {
     const ligne = {};
     TABLES[nom].forEach(function (col) { ligne[col] = o[col] === undefined || o[col] === null ? '' : String(o[col]); });
     const garde = MEMO[cle];
@@ -2123,9 +2142,22 @@ function supprimerPhotosEvenement_(eventId, aussiLogo, enBloc) {
 /** Logo ou photo de l'événement : demandé avec le lien personnel (participant·e) ou la clé (admin) ; l'appli le télécharge une seule fois et le garde. */
 function logoEvenement(acces, eventId) {
   return lectureSeule_(function () {
-    const p = lire_('Participants').filter(function (x) { return x.id === acces; })[0];
-    let id = eventId;
-    if (p) id = p.event; else if (!peut_(role_(acces), eventId)) throw new Error('Accès refusé.');
+    let id = eventId, p = null;
+    if (eventId) {
+      // On ouvre d'abord l'onglet de l'événement demandé (une seule lecture) : la plupart du temps, la personne y est.
+      const evi = lire_('Evenements').filter(function (x) { return x.id === eventId; })[0];
+      if (evi && feuilleEvenement_(evi)) p = ongletBrut_(evi).filter(function (x) { return x.id === acces; })[0] || null;
+    }
+    if (p) id = p.event;
+    else {
+      let equipe = false;
+      try { equipe = !!eventId && peut_(role_(acces), eventId); } catch (e) { equipe = false; }
+      if (!equipe) {
+        try { p = participant_(acces); } catch (e) { p = null; }
+        if (!p) throw new Error('Accès refusé.');
+        id = p.event;
+      }
+    }
     const po = optionsPhotos_(evenement_(id));
     return po.logo && po.ligne ? lireImages_([po.ligne])[0] : '';
   });
