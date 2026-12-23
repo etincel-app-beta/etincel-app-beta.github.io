@@ -2120,6 +2120,15 @@ function ligneParticipant(data, ev, p, l, act, nomP, coll) {
   if (persId === p.id) pl.ouvrir(persVue === 'partage' && !coll ? 'partager' : 'roue');
 }
 
+/** Repère de l'installation et bouton « @ » pour demander un quota plus grand au fondateur (les trois modes). Le courrier s'ouvre dans un nouvel onglet. */
+function repereQuota(parent, ev, debut) {
+  const p = el('p', debut + 'Ton repère (pour demander un quota plus grand au fondateur) : ' + ev.repere + ' ', parent, {className: 'discret', style: 'font-size:13px'});
+  const a = document.createElement('a'); a.textContent = '@'; a.title = 'Écrire au fondateur'; a.setAttribute('aria-label', 'Demander un quota plus grand par e-mail');
+  a.style.cssText = 'display:inline-block;font-weight:700;font-size:15px;text-decoration:none;border:1.5px solid currentColor;border-radius:50%;width:22px;height:22px;line-height:20px;text-align:center';
+  a.href = 'mailto:' + MAIL_FONDATEUR + '?subject=' + encodeURIComponent('Demande de quota plus grand pour mon Étincel\'') + '&body=' + encodeURIComponent('Bonjour,\n\nJe souhaite un quota plus grand pour mon Étincel\' « ' + ev.nom + ' ».\n\nMon repère : ' + ev.repere + '\nQuota actuel : ' + ev.quota + ' personnes\nQuota souhaité : \n\nMerci !');
+  a.target = '_blank'; a.rel = 'noopener noreferrer';
+  p.appendChild(a);
+}
 function fiche(data, ev) {
   if (ev.mode === 'collecte') return ficheCollecte(data, ev);
   flecheRetour(() => { ouvertId = ''; vue = ''; admin(); }, 'Retour à mes événements');
@@ -2179,11 +2188,7 @@ function fiche(data, ev) {
     el('div', 'Contact de l\'organisation, montré aux personnes sur liste d\'attente', lim, {className: 'discret'});
     const lm = el('input', '', lim, {type: 'email', value: ev.smail || '', placeholder: 'E-mail'});
     const lt = el('input', '', lim, {type: 'tel', value: ev.stel || '', placeholder: 'Téléphone'});
-    el('p', 'Quand la limite est atteinte, les nouvelles personnes sont mises sur liste d\'attente. Si une place se libère, la première est prévenue et a 24 h pour confirmer, sinon la place passe à la suivante. Ton repère (pour demander un quota plus grand au fondateur) : ' + ev.repere + ' ', lim, {className: 'discret', style: 'font-size:13px'});
-    { const pq = lim.lastChild, a = document.createElement('a'); a.textContent = '@'; a.title = 'Écrire au fondateur'; a.setAttribute('aria-label', 'Demander un quota plus grand par e-mail');
-      a.style.cssText = 'display:inline-block;font-weight:700;font-size:15px;text-decoration:none;border:1.5px solid currentColor;border-radius:50%;width:22px;height:22px;line-height:20px;text-align:center';
-      a.href = 'mailto:' + MAIL_FONDATEUR + '?subject=' + encodeURIComponent('Demande de quota plus grand pour mon Étincel\'') + '&body=' + encodeURIComponent('Bonjour,\n\nJe souhaite un quota plus grand pour mon Étincel\' « ' + ev.nom + ' ».\n\nMon repère : ' + ev.repere + '\nQuota actuel : ' + ev.quota + ' personnes\nQuota souhaité : \n\nMerci !');
-      pq.appendChild(a); }
+    repereQuota(lim, ev, 'Quand la limite est atteinte, les nouvelles personnes sont mises sur liste d\'attente. Si une place se libère, la première est prévenue et a 24 h pour confirmer, sinon la place passe à la suivante. ');
     bouton('Enregistrer', lim, () => appel('adminLimite', [P.admin, ev.id, mx.value, lm.value, lt.value], () => { toast('Enregistré.'); admin(); }));
     const ch = el('div', '', app, {className: 'carte'});
     el('h3', 'Lignes libres', ch);
@@ -2345,6 +2350,9 @@ function ficheCollecte(data, ev) {
     el('p', 'Possible tant que personne n\'a laissé ses coordonnées. Pour un autre mode, une date devra être choisie pour ouvrir les inscriptions.', mc, {className: 'discret', style: 'font-size:13px'});
     const bMode = bouton('Changer de mode', mc, () => sm2.value === 'collecte' ? toast('Rien n\'a changé.') : demander(bMode, 'Changer de mode ?', 'Mode choisi : ' + MODES[sm2.value][0] + '.', () => appel('adminMode', [P.admin, ev.id, sm2.value], admin)));
   }
+  const lq = el('div', '', app, {className: 'carte'});
+  el('h3', 'Limite de contacts', lq);
+  repereQuota(lq, ev, 'Cette collecte peut recueillir jusqu\'à ' + ev.quota + ' contacts. ');
   if (window.PH && PH.on) PH.reglages(app, data, ev);
   coAdmins(data, ev);
   carteInvitation(ev);
