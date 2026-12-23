@@ -1069,9 +1069,26 @@ function adminListe_(cle) {
 /* L'écran admin ne charge plus toutes les personnes d'un coup.
    adminListe : les événements seuls. adminCompteurs : les nombres affichés sur les cartes (calculés à chaque fois, jamais stockés).
    adminParticipants : la liste des personnes d'un seul événement, demandée à l'ouverture. */
+/** Les compteurs de l'écran admin sont gardés 60 secondes. Toute écriture (elle passe par le verrou) change le « numéro de version » :
+    les compteurs gardés avant ne sont alors plus jamais relus. Si le cache est indisponible, on calcule comme avant. */
+function compteursVersion_(cache) {
+  let v = cache.get('CPT_V');
+  if (!v) { v = String(Date.now()); cache.put('CPT_V', v, 21600); }
+  return v;
+}
+function compteursOublier_() {
+  try { CacheService.getScriptCache().put('CPT_V', String(Date.now()) + Math.floor(Math.random() * 1000), 21600); } catch (e) { /* sans importance : le cache expire seul en 60 s */ }
+}
 function adminCompteurs(cle) {
   return lectureSeule_(function () {
     const r = role_(cle), sortie = {};
+    let cache = null, cleCache = '';
+    try {
+      cache = CacheService.getScriptCache();
+      cleCache = 'CPT_' + compteursVersion_(cache) + '_' + ref_(cle);  // version lue AVANT le calcul : un calcul fait pendant une écriture n'est jamais réutilisé après elle
+      const gardes = cache.get(cleCache);
+      if (gardes) return JSON.parse(gardes);
+    } catch (e) { cache = null; }
     lire_('Evenements').filter(function (ev) { return peut_(r, ev.id); }).forEach(function (ev) {
       const gens = participantsDe_(ev.id);
       const inscrits = gens.filter(function (x) { return ['', 'offre'].indexOf(statutEff_(x)) >= 0; }).length;
@@ -1084,6 +1101,7 @@ function adminCompteurs(cle) {
         monProfil: moi ? moi.id : ''
       };
     });
+    if (cache) { try { cache.put(cleCache, JSON.stringify(sortie), 60); } catch (e) { /* trop gros ou indisponible : sans importance */ } }
     return sortie;
   });
 }
@@ -1368,7 +1386,7 @@ function adminRepondre(cle, eventId, ref, accepter) {
 function adminRevoquer(cle, eventId, cleCoAdmin) {
   principal_(cle);
   return verrou_(function () {
-    supprimer_('Admins', function (a) { return a.event === eventId && a.cle === cleCoAdmin; });
+    supprimerEnBloc_('Admins', function (a) { return a.event === eventId && a.cle === cleCoAdmin; });
     return true;
   });
 }
@@ -1378,7 +1396,7 @@ function adminSupprimerEvenement(cle, eventId) {
   return verrou_(function () {
     supprimerEnBloc_('Choix', function (c) { return c.event === eventId; });
     supprimerEnBloc_('Refus', function (c) { return c.event === eventId; });
-    supprimer_('Admins', function (a) { return a.event === eventId || a.event === ATTENTE + eventId; });
+    supprimerEnBloc_('Admins', function (a) { return a.event === eventId || a.event === ATTENTE + eventId; });
     supprimerPhotosEvenement_(eventId, true, true);
     const f = feuilleEvenement_(evenement_(eventId));
     if (f) { classeur_().deleteSheet(f); oublierOnglets_(); memoVider_(); }
@@ -1541,7 +1559,7 @@ function adminModifierCoAdmin(cle, cleCoAdmin, nom, mail, tel) {
 function adminSupprimerCoAdmin(cle, cleCoAdmin) {
   principal_(cle);
   return verrou_(function () {
-    supprimer_('Admins', function (a) { return a.cle === cleCoAdmin; });
+    supprimerEnBloc_('Admins', function (a) { return a.cle === cleCoAdmin; });
     return true;
   });
 }
@@ -1837,8 +1855,8 @@ function supprimerEnBloc_(nom, test) {
 }
 function retirer_(id, eventId) {
   supprimerPhotoDe_(id);
-  supprimer_('Choix', function (c) { return c.de === id || c.vers === id; });
-  supprimer_('Refus', function (c) { return c.de === id || c.vers === id; });
+  supprimerEnBloc_('Choix', function (c) { return c.de === id || c.vers === id; });
+  supprimerEnBloc_('Refus', function (c) { return c.de === id || c.vers === id; });
   if (eventId) supprimerParticipantDe_(eventId, id);  // on connaît l'événement, on ne parcourt que son onglet
   else supprimer_('Participants', function (x) { return x.id === id; });
 }
@@ -1978,7 +1996,7 @@ function verrou_(action) {
   const v = LockService.getScriptLock();
   v.waitLock(20000);
   if (MEMO) MEMO = {};  // une autre demande a pu écrire pendant l'attente : on relit tout dans le verrou
-  try { photosMigrer_(); return action(); } finally { v.releaseLock(); }
+  try { photosMigrer_(); return action(); } finally { compteursOublier_(); v.releaseLock(); }
 }
 /** Une seule fois par installation (dans le verrou) : complète les onglets de photos d'avant la colonne « v » (version de l'image). */
 function photosMigrer_() {
@@ -2237,6 +2255,12 @@ function adminPhotoOptions(cle, eventId, part, logo) {
 function reglagesPublics_() {
   const g = reglages_();
   return { repere: repere_(), profil: g.profil, options: g.options, tarifs: g.tarifs, messages: g.messages };
+}
+/** À lancer à la main dans l'éditeur Apps Script : oublie les réglages gardés 1 h, la prochaine demande relit le Sheet de gestion. */
+function rafraichirReglages() {
+  const cache = CacheService.getScriptCache();
+  cache.remove('REGLAGES'); cache.remove('REGLAGES_KO');
+  Logger.log('Réglages oubliés : ils seront relus dans le Sheet de gestion à la prochaine utilisation.');
 }
 function adminOptions(cle) {
   role_(cle);  // accès vérifié
