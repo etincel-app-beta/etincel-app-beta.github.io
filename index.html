@@ -53,7 +53,8 @@
   .cadenas.ferme{background:var(--bt);color:#fff;border-color:var(--bt)}
   .cadenas svg{width:21px;height:21px;margin:0;vertical-align:0}
   .ctitre{font-weight:700;color:var(--bt);margin:10px 0 4px}
-  .pronoms{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:999px;background:var(--pale);color:var(--titre2);font-size:13px;font-weight:500}
+  .pronoms.susp-txt{background:#fde7d3;color:#c2410c;font-weight:800}
+.pronoms{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:999px;background:var(--pale);color:var(--titre2);font-size:13px;font-weight:500}
   .qr{margin:10px 0}
   .nomqr{margin:4px 0 2px;font-size:20px;color:var(--titre)}
   .rond{width:var(--rond,40px);height:var(--rond,40px);min-width:var(--rond,40px);flex:0 0 var(--rond,40px);padding:0;margin:4px 8px 4px 0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle}
@@ -65,6 +66,8 @@
   #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);max-width:90vw;background:#2f3437;color:#fff;padding:12px 18px;border-radius:14px;z-index:200;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.3)}#toast[hidden]{display:none}#toast.erreur{background:#9b1c1c}
   .barreev{justify-content:flex-end;margin:6px 0 0}.barreev .rond{margin:0 0 0 8px}
   .deplie{margin-top:8px;padding:10px;border-radius:14px;background:var(--pale)}
+  .verrou{opacity:.6}
+  .verrou:not(.rond)::after{content:' 🔒';font-size:.9em}
   .deplie .actions{justify-content:flex-end;margin:10px 0 0}.deplie .actions .rond{margin:0 0 0 8px}
   .deplie .qr:not(.grand){cursor:zoom-in}.deplie .qr.grand{cursor:zoom-out}
   .deplie .lien-discret{background:none;border:0;padding:6px 0;margin:8px 0 0;font-size:13px;color:var(--titre);text-decoration:underline;font-weight:500}
@@ -104,10 +107,11 @@
   @media (prefers-reduced-motion:reduce){.etincelle,.etincelle path{animation:none}}
   .alerte{border:2px solid #b91c1c}
   .marque{font-family:Caveat,cursive;font-weight:600;font-size:40px;color:var(--bt)}
-.ronds{display:grid;grid-template-columns:repeat(4,68px);gap:14px 8px;margin:14px 0 8px}
+.ronds{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px 4px;margin:14px 0 8px;max-width:100%}
 .ronds[hidden]{display:none}
-.ronds a{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;color:inherit;text-decoration:none}
-.ronds span{display:flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:50%}
+.ronds a{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;color:inherit;text-decoration:none;min-width:0;overflow-wrap:anywhere}
+.ronds span{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%}
+.ronds span svg{max-width:26px;max-height:26px}
 #splash{position:fixed;inset:0;z-index:100;background:radial-gradient(circle at 35% 30%,#5eead4,#0891b2 55%,#0b5f7a);display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .4s}
 #splash.fin{opacity:0;pointer-events:none}
 #splash svg{width:min(70vw,300px);height:auto}
@@ -125,7 +129,7 @@ button[disabled]{opacity:.45}
 #attente[hidden]{display:none}
 </style>
 </head>
-<body><div id="bandeau-beta" style="position:sticky;top:0;z-index:50;background:#6d28d9;color:#fff;text-align:center;font:600 13px/1.3 system-ui,sans-serif;padding:5px 8px">BÊTA · version 5.0-bêta.9 · essais seulement</div>
+<body><div id="bandeau-beta" style="position:sticky;top:0;z-index:50;background:#6d28d9;color:#fff;text-align:center;font:600 13px/1.3 system-ui,sans-serif;padding:5px 8px">BÊTA · version 5.0-bêta.10 · essais seulement</div>
 <div id="outils">
 <button id="bProfil" type="button" hidden aria-label="Mon accès personnel" title="Mon accès"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg></button>
 <button id="bReglages" type="button" aria-label="Paramètres" title="Paramètres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
@@ -689,7 +693,7 @@ function partager(adresse, message, parent, contact, libelle, declencheur, reten
     .filter(r => !retenus || retenus.includes(r[0]))
     .filter((r, i, tous) => {  // lien individuel : seulement les icônes dont la personne a rempli le champ (s'il n'y en a aucune, toutes restent)
       if (!contact.individuel) return true;
-      const ok = {WhatsApp: numero, SMS: numero, Signal: signal, Telegram: telegram || compte, Discord: pseudo('Discord'), Snapchat: pseudo('Snapchat'), 'E-mail': contact.mailConnu};
+      const ok = {WhatsApp: numero, SMS: numero, Signal: signal, Telegram: telegram || compte, Discord: pseudo('Discord'), Snapchat: pseudo('Snapchat'), 'E-mail': true};
       return tous.some(t => ok[t[0]]) ? !!ok[r[0]] : true;
     })
     .forEach(([nom, couleur, dessin, lien, cible, clic]) => {
@@ -851,6 +855,7 @@ function ajoutPersonne(ev, parent) {
   let ajoutees = 0;
   const ouvrir = bouton('+ Ajouter une personne', zone, () => { ouvrir.hidden = true; formu.hidden = false; construire(); }, 'large');
   ouvrir.style.cssText = 'background:#fff;color:var(--accent,#c0400d);border:2px solid currentColor;width:100%;margin:6px 0 10px';
+  verrouOption('ajout', ouvrir);
   const formu = el('div', '', zone, {className: 'deplie', hidden: true});
   const construire = () => {
     formu.textContent = '';
@@ -1242,31 +1247,46 @@ function partage(token, d, a, c) {
   return barre;
 }
 
+/** Option qui commande le téléchargement de la liste selon le mode de l'événement (deux options : « bdd_collecte » et « bdd_mystere_lumiere »). */
+const codeExport = mode => mode === 'collecte' ? 'bdd_collecte' : 'bdd_mystere_lumiere';
+let FORMAT_EXPORT = 'xlsx';
+/** Deux pastilles « Excel » / « CSV » : le choix est gardé pour les téléchargements suivants. */
+function choixFormatExport(parent) {
+  const ligne = el('div', '', parent, {style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:2px 0 8px'});
+  el('span', 'Format :', ligne, {className: 'discret'});
+  const bs = [['xlsx', 'Excel (.xlsx)'], ['csv', 'CSV (.csv)']].map(([f, t]) => {
+    const b = el('button', t, ligne, {className: 'pilule', type: 'button'});
+    b.onclick = () => { FORMAT_EXPORT = f; bs.forEach(x => x.b.classList.toggle('ouvert', x.f === f)); };
+    return {b, f};
+  });
+  bs.forEach(x => x.b.classList.toggle('ouvert', x.f === FORMAT_EXPORT));
+  return ligne;
+}
 function exporter(ev, lignes, tous) {
-  if (!window.XLSX) return alert('Le module Excel n\'a pas pu se charger.');
+  const csv = FORMAT_EXPORT === 'csv';
+  if (!csv && !window.XLSX) return alert('Le module Excel n\'a pas pu se charger. Tu peux choisir le format CSV.');
   if (!lignes.length) return alert(tous ? 'Personne n\'est encore inscrit·e.' : 'Personne n\'a encore donné son accord.');
   const extra = (ev.champs || []).filter(c => c.k).map(c => c.t);
   const entetes = (tous ? ['Prénom ou pseudo', 'Accord prochains événements', 'E-mail', 'Téléphone']
     : ['Prénom ou pseudo', 'E-mail', 'Téléphone'].concat(ev.mode === 'collecte' ? ['Messagerie'] : [])).concat(extra);
+  const nom = 'Contacts ' + ev.nom.replace(/[^\p{L}\p{N} _-]/gu, '') + (ev.date ? ' ' + ev.date.split('-').reverse().join('-') : '');
+  if (csv) {  // séparateur « ; » et signature UTF-8 : Excel français ouvre le fichier directement, accents compris
+    const cell = v => { v = String(v === undefined || v === null ? '' : v); return /[;"\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    const texte = '\ufeff' + [entetes, ...lignes].map(l => l.map(cell).join(';')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([texte], {type: 'text/csv;charset=utf-8'}));
+    a.download = nom + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    return;
+  }
   const feuille = XLSX.utils.aoa_to_sheet([entetes, ...lignes]);
   feuille['!cols'] = tous ? [{wch: 24}, {wch: 26}, {wch: 32}, {wch: 18}] : [{wch: 24}, {wch: 32}, {wch: 18}, {wch: 24}];
   const classeur = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(classeur, feuille, 'Contacts');
-  XLSX.writeFile(classeur, 'Contacts ' + ev.nom.replace(/[^\p{L}\p{N} _-]/gu, '') + (ev.date ? ' ' + ev.date.split('-').reverse().join('-') : '') + '.xlsx');
+  XLSX.writeFile(classeur, nom + '.xlsx');
 }
 
-function bandeauAffiche() {
-  const toile = el('canvas', '', document.createElement('div'), {width: 1260, height: 80});
-  const x = toile.getContext('2d');
-  const bande = (couleurs, debut, large) => {
-    const g = x.createLinearGradient(debut, 0, debut + large, 0);
-    couleurs.split(',').forEach((c, i, t) => g.addColorStop(i / (t.length - 1), c));
-    x.fillStyle = g; x.fillRect(debut, 0, large, 80);
-  };
-  bande('#000000,#784f17,#5bcefa,#f5a9b8,#ffffff', 0, 277);
-  bande('#ff4d4d,#ff6a3d,#ff8a2e,#ffab24,#ffcc20,#f2e52e,#bfe043,#7fd35a,#45c77c,#2bbfa8,#2bb4d0,#3a9de8,#4f7fee,#6a63e6,#8653d6,#a24cc4', 290, 970);
-  return toile.toDataURL('image/png');
-}
 
 /* Logo avec le titre au-dessous, en une seule image pour garder la police Caveat (sans le titre : logo seul). */
 async function logoAffiche(avecTitre, couleur) {
@@ -1282,8 +1302,8 @@ async function logoAffiche(avecTitre, couleur) {
       if (avecTitre !== false) {
         if (mot) {
           const im = new Image(); await new Promise(fin => { im.onload = fin; im.onerror = fin; im.src = mot.url; });
-          const hm = 245, lm = Math.min(780, hm * mot.l / mot.h);
-          x.drawImage(im, 400 - lm / 2, 690, lm, lm * mot.h / mot.l);
+          const hm = 195, lm = Math.min(780, hm * mot.l / mot.h);
+          x.drawImage(im, 400 - lm / 2, 712, lm, lm * mot.h / mot.l);
         } else { x.font = '600 190px Caveat, cursive'; x.fillStyle = '#c2410c'; x.textAlign = 'center'; x.fillText('Étincel\'', 400, 870); }
       }
       ok(toile.toDataURL('image/png'));
@@ -1376,9 +1396,10 @@ async function pdfQR(ev, qr, invitation) {
       const dd = doc.splitTextToSize(ev.description, 170).slice(0, 4);
       doc.text(dd, 105, yy + 3, {align: 'center'}); yy += 2 + dd.length * 5.6;
     }
-    y = yy + 2;
-    const tq = Math.min(90, 226 - y);  // le QR rétrécit si la description est longue : tout reste au-dessus du bandeau gris
+    y = yy + 6;  // un peu d'air pour les équerres autour du QR
+    const tq = Math.min(88, 224 - y);  // le QR rétrécit si la description est longue : tout reste au-dessus du bandeau gris
     doc.addImage(image, 'PNG', 105 - tq / 2, y, tq, tq);
+    coinsQrPdf(doc, 105 - tq / 2, y, tq, CT);
     doc.setTextColor(CT[0], CT[1], CT[2]); doc.setFontSize(21); doc.setFont(undefined, 'bold');
     doc.text((lst.length > 1 ? 'Laisse-leur' : 'Laisse-lui') + ' tes coordonnées', 105, y + tq + 12, {align: 'center'});
     doc.setFont(undefined, 'normal');
@@ -1397,8 +1418,10 @@ async function pdfQR(ev, qr, invitation) {
       const dd = doc.splitTextToSize(ev.description, 170).slice(0, 4);
       doc.text(dd, 105, y + 3, {align: 'center'}); y += 2 + dd.length * 5.6;
     }
-    const tq = Math.min(80, 213 - y);  // le QR rétrécit si la description est longue
+    y += 4;  // un peu d'air pour les équerres autour du QR
+    const tq = Math.min(78, 211 - y);  // le QR rétrécit si la description est longue
     doc.addImage(image, 'PNG', 105 - tq / 2, y, tq, tq);
+    coinsQrPdf(doc, 105 - tq / 2, y, tq, CT);
     doc.setFontSize(17);
     doc.text(doc.splitTextToSize(invitation ? 'Scanne ce QR code pour demander à devenir co-admin' : 'Scanne ce QR code pour entrer dans l\'Étincel\' de ' + ev.nom, 170), 105, y + tq + 12, {align: 'center'});
     doc.setFontSize(12);
@@ -1454,6 +1477,15 @@ function degradeDoux(id, couleur, max, puissance) {
   }
   return g + '</radialGradient>';
 }
+/** Petites équerres aux 4 angles du QR code, un peu décollées (affiche). */
+function coinsQrPdf(doc, x, y, t, rgb) {
+  const g = t * .06, L = t * .2, a = x - g, b = x + t + g, c = y - g, d = y + t + g;
+  doc.setDrawColor(rgb[0], rgb[1], rgb[2]); doc.setLineWidth(1.3); doc.setLineCap('round');
+  [[a, c, 1, 1], [b, c, -1, 1], [a, d, 1, -1], [b, d, -1, -1]].forEach(([px, py, sx, sy]) => { doc.line(px, py, px + sx * L, py); doc.line(px, py, px, py + sy * L); });
+}
+/** Le mot Étincel' en écriture à la main, dans les deux teintes de texte du macaron (préparé avant de dessiner). */
+const MOTS_MAC = {};
+async function prepMotsMacaron() { for (const c of ['#F7F0E1', '#2b2118']) if (!MOTS_MAC[c]) { try { MOTS_MAC[c] = await motEtincel(c); } catch (e) { /* sans le mot */ } } }
 function macaronSvg(o) {
   const col = o.couleur, sombre = (0.299 * hexRgb(col)[0] + 0.587 * hexRgb(col)[1] + 0.114 * hexRgb(col)[2]) / 255 < 0.6;
   const tx = sombre ? '#F7F0E1' : '#2b2118', anneau = melange(col, 0.22, [0, 0, 0]);
@@ -1478,6 +1510,11 @@ function macaronSvg(o) {
   // QR code noir, au centre du halo décalé
   const n = o.modules.length, c0 = 60 / n, x0 = 70, y0 = 64;
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (o.modules[i][j]) s += '<rect x="' + (x0 + j * c0).toFixed(2) + '" y="' + (y0 + i * c0).toFixed(2) + '" width="' + (c0 + .25).toFixed(2) + '" height="' + (c0 + .25).toFixed(2) + '" fill="#000"/>';
+  const mm_ = MOTS_MAC[tx];  // le mot Étincel' au-dessus du QR code, discret
+  if (mm_) { const lw = 42, hw = lw * mm_.h / mm_.l; s += '<image href="' + mm_.url + '" x="' + (100 - lw / 2) + '" y="' + (57 - hw) + '" width="' + lw + '" height="' + hw.toFixed(1) + '"/>'; }
+  // petites équerres aux 4 angles du QR code, un peu décollées
+  { const a = x0 - 3.4, b = x0 + 60 + 3.4, c = y0 - 3.4, d = y0 + 60 + 3.4, L = 11;
+    s += '<path d="' + [[a, c, 1, 1], [b, c, -1, 1], [a, d, 1, -1], [b, d, -1, -1]].map(([px, py, sx, sy]) => 'M' + (px + sx * L) + ' ' + py + 'H' + px + 'V' + (py + sy * L)).join('') + '" fill="none" stroke="' + tx + '" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'; }
   const x = t => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const titreCourt = String(o.titre || '').length > 52 ? String(o.titre).slice(0, 51).trim() + '…' : String(o.titre || '');  // au-delà, le titre sortirait de l'arc
   const taillTitre = Math.max(8, Math.min(22.5, 215 / (Math.max(1, titreCourt.length) * 0.48))).toFixed(1);  // 150 % de l'ancienne taille, réduite seulement si le titre est trop long pour l'arc
@@ -1495,7 +1532,7 @@ function modulesQR(adresse) {
   return r;
 }
 /** Panneau de choix du macaron : couleur (les pastilles des réglages + teinte libre), aperçu, téléchargement PDF. */
-function panneauMacaron(parent, ev, adresse) {
+function panneauMacaron(parent, ev, adresse, verrou) {
   const zone = el('div', '', parent, {className: 'deplie'});
   let couleur = couleursMacaron()[0][1];
   const date = ev.date ? ' · ' + jour(ev.date) : '';  // la date n'apparaît que s'il y en a une
@@ -1506,6 +1543,7 @@ function panneauMacaron(parent, ev, adresse) {
   const arc = el('div', '', zone, {className: 'arc', hidden: true}); const repere = el('i', '', arc);
   const apercu = el('div', '', zone, {style: 'max-width:260px;margin:10px auto'});
   const dessiner = () => { apercu.innerHTML = macaronSvg(donnees()).replace('width="1200" height="1200"', 'width="100%"'); };
+  prepMotsMacaron().then(dessiner);
   couleursMacaron().forEach(([nom, c]) => {
     const b = el('button', '', rangee, {type: 'button', title: nom}); b.style.background = c; b.setAttribute('aria-label', nom);
     b.onclick = () => { couleur = c; arc.hidden = true; [...rangee.children].forEach(x => x.classList.toggle('choisi', x === b)); dessiner(); };
@@ -1533,8 +1571,12 @@ function panneauMacaron(parent, ev, adresse) {
   });
   const bas = el('div', '', zone, {className: 'actions'});
   rond('croix', 'Fermer', bas, () => zone.remove());
-  rond('telecharger', 'Télécharger le macaron (2 PDF : à découper + imprimeur)', bas, async () => {
+  const zoneVerrou = el('div', '', zone, {className: 'deplie', hidden: !verrou});
+  if (verrou) { el('p', 'Voici un exemple : le macaron n\'est pas inclus dans ton profil.', zone, {className: 'discret'}); zone.insertBefore(zone.lastChild, zoneVerrou); messageOptions(['macaron'], zoneVerrou); }
+  rond('telecharger', verrou ? 'Demander cette option' : 'Télécharger le macaron (2 PDF : à découper + imprimeur)', bas, async () => {
+    if (verrou) { zoneVerrou.hidden = false; return zoneVerrou.scrollIntoView({block: 'nearest'}); }
     if (!window.jspdf) return toast('Le module PDF n\'a pas pu se charger.', true);
+    await prepMotsMacaron();
     const d = donnees(), svg = macaronSvg(d), mm = diametre;
     const vers = (code, px) => new Promise(ok => {
       const i = new Image(); i.onload = () => { const cv = document.createElement('canvas'); cv.width = cv.height = px; cv.getContext('2d').drawImage(i, 0, 0, px, px); ok(cv.toDataURL('image/png')); };
@@ -1606,7 +1648,9 @@ function qrGrand(parent, adresse, o) {
       el('b', 'Que veux-tu télécharger ?', ch);
       const r2 = el('div', '', ch, {className: 'actions', style: 'justify-content:flex-start'});
       bouton('Affiche A4', r2, () => { ch.remove(); telecharger(); }, 'pilule');
-      bouton('Macaron', r2, () => { r2.remove(); panneauMacaron(ch, o.macaron, adresse); }, 'pilule');
+      const bm = bouton(optionOK('macaron') ? 'Macaron' : '🔒 Macaron', r2, () => {
+        r2.remove(); panneauMacaron(ch, o.macaron, adresse, !optionOK('macaron'));
+      }, 'pilule');
     });
     t.style.flex = 'none';
   }
@@ -1683,13 +1727,6 @@ function confirmation(zone, question, detail, fermer, faire) {
   const oui = rond('coche', 'Confirmer', d, () => { oui.disabled = true; faire(); });
   if (detail) el('div', detail, zone, {className: 'discret'});
 }
-function lienAEnvoyer(zone, adresse, message, contact) {
-  zone.textContent = '';
-  el('p', 'À envoyer uniquement à la personne concernée.', zone, {className: 'discret'});
-  copiable(adresse, zone);
-  partager(adresse, message, zone, contact);
-  zone.querySelector('button').click();  // les choix d'envoi sont affichés directement
-}
 
 /** Envoi par l'appli, en un clic. nom vide : envoi à soi-même. */
 function courriel(nom, fonction, args) {
@@ -1718,6 +1755,51 @@ function adminPersonnes() {
   delete ev.participants;
   avecParticipants(ev, () => { app.textContent = ''; rendreOuvert(DATA_ADMIN, ev); });
 }
+/* ---------- Options selon le profil de l'admin (réglages lus auprès du Sheet de gestion) ---------- */
+let REGL = {};
+const optionOK = code => { const o = (REGL.options || {})[code]; return o === undefined ? true : !!o; };
+const tarifOption = code => (REGL.tarifs || []).filter(t => t.code === code)[0] || {};
+const sommeOptions = codes => codes.reduce((n, c) => n + (Number(tarifOption(c).prix) || 0), 0);
+const montantTxt = n => (Math.round(n * 100) / 100).toString().replace('.', ',');
+/** Message d'une option indisponible : le texte et les boutons (e-mail ou règlement) viennent de l'onglet « Messages » du Sheet de gestion. */
+function messageOptions(codes, zone, general) {
+  zone.textContent = '';
+  const titres = codes.map(c => tarifOption(c).titre || c).join(', ');
+  const total = sommeOptions(codes);
+  const duGeneral = (REGL.messages || []).filter(m => m.option === 'general'), desOptions = (REGL.messages || []).filter(m => codes.indexOf(m.option) >= 0);
+  const msgs = general ? (duGeneral.length ? duGeneral : desOptions) : (desOptions.length ? desOptions : duGeneral);
+  const sub = t => String(t || '').replace(/\{(montant|total)\}/g, montantTxt(total)).replace(/\{options\}/g, titres);
+  if (!msgs.length) return el('p', 'Cette option n\'est pas incluse dans ton profil. Contacte le fondateur d\'Étincel\' en indiquant ton repère : ' + (REGL.repere || '') + '.', zone);
+  const vus = {};
+  msgs.forEach(m => {
+    if (m.texte && !vus[m.texte]) { vus[m.texte] = 1; el('p', sub(m.texte), zone, {style: 'margin:4px 0 8px'}); }
+    if (!m.lien) return;
+    const a = el('a', sub(m.bouton) || (m.type === 'paiement' ? 'Régler' : 'Demander'), zone, {className: 'pilule', target: '_blank', rel: 'noopener noreferrer'});
+    a.style.cssText = 'display:inline-block;margin:2px 6px 4px 0;text-decoration:none;padding:9px 18px;border-radius:999px;background:var(--bt);color:#fff;font-weight:700';
+    a.href = m.type === 'paiement' ? m.lien.replace(/\{(montant|total)\}/g, String(Math.round(total * 100) / 100))
+      : 'mailto:' + m.lien + '?subject=' + encodeURIComponent('Étincel\' : demande d\'option') + '&body=' + encodeURIComponent('Bonjour,\n\nMon repère : ' + (REGL.repere || '') + '\nOptions demandées : ' + titres + '\n');
+  });
+}
+/** Si l'option n'est pas dans le profil, le bouton reste visible (cadenas) et son clic déroule le message au lieu d'agir. Renvoie vrai si verrouillé. */
+function verrouOption(code, b, ancre) {
+  if (optionOK(code)) return false;
+  b.classList.add('verrou');
+  const zone = el('div', '', document.createElement('div'), {className: 'deplie', hidden: true});
+  (ancre || b).parentNode.insertBefore(zone, (ancre || b).nextSibling);
+  b.onclick = e => { if (e && e.preventDefault) e.preventDefault(); zone.hidden = !zone.hidden; if (!zone.hidden) messageOptions([code], zone); };
+  return true;
+}
+/** Liste déroulante des modes : « collecte » reste choisissable mais, hors profil, affiche le message et garde le mode précédent. */
+function verrouMode(sel) {
+  if (optionOK('collecte')) return;
+  const zone = el('div', '', document.createElement('div'), {className: 'deplie', hidden: true});
+  sel.parentNode.insertBefore(zone, sel.nextSibling);
+  let avant = sel.value;
+  sel.addEventListener('change', e => {
+    if (sel.value === 'collecte') { e.stopImmediatePropagation(); sel.value = avant; zone.hidden = false; messageOptions(['collecte'], zone); }
+    else { avant = sel.value; zone.hidden = true; }
+  }, true);
+}
 function rendreOuvert(data, ev) {
   if (vue === 'partage') pagePartage(data, ev);
   else if (vue === 'participants') ev.mode === 'collecte' ? pageContacts(data, ev) : pageParticipants(data, ev);
@@ -1725,7 +1807,7 @@ function rendreOuvert(data, ev) {
 }
 function admin() {
   appel('adminListe', [P.admin], data => {
-    DATA_ADMIN = data;
+    DATA_ADMIN = data; REGL = data.reglages || {};
     app.textContent = '';
     if (typeof retenirAdmin === 'function') retenirAdmin(data);  // version GitHub : l'appli installée s'ouvre sur cet accès
     NOM_ADMIN = data.nom || ''; NOM_PRINCIPAL = data.principalNom || '';
@@ -1733,7 +1815,7 @@ function admin() {
     definirAcces(role, P.url + '?api=' + P.api + '&admin=' + P.admin, role + ', à garder pour moi :', {courriel: courriel('', 'envoyerMonAcces', [P.admin]), mailConnu: data.moiMail, nomModifiable: data.principal, photo: data.maPhoto, nomAff: data.nom});
     const ev = data.evenements.filter(x => x.id === ouvertId)[0];
     if (!ev) return liste(data);
-    // v5 étape 6 : les personnes d'un événement ne sont demandées qu'à son ouverture
+    // les personnes d'un événement ne sont demandées qu'à son ouverture
     avecParticipants(ev, () => rendreOuvert(data, ev));
   });
 }
@@ -1798,6 +1880,7 @@ function montrerPanneau(nom) {
     accesPerso(ACCES.adresse, ACCES.message, carte, ACCES.contact);
     if (ACCES.contact && ACCES.contact.nomModifiable) champNom(panneau, 'Mon prénom ou pseudo');
     if (ACCES.contact && window.PH && PH.on) PH.maPhotoAdmin(panneau, ACCES.contact.photo, ACCES.contact.nomAff || NOM_ADMIN);
+    if (DATA_ADMIN && DATA_ADMIN.principal && REGL.repere) carteOptions(panneau);
   }
 }
 bReglages.onclick = () => montrerPanneau('reglages');
@@ -1814,6 +1897,47 @@ function champNom(parent, titre, apres) {
     if (!v) { toast('Merci d\'indiquer un prénom ou un pseudo.', true); return; }
     appel('adminMonNom', [P.admin, v], n => { NOM_ADMIN = n; toast('Enregistré.'); if (apres) apres(); });
   });
+  return c;
+}
+/** Profil de l'admin principal·e : son repère (à donner pour demander une option), ses options (celles qu'il n'a pas sont grisées, avec une case) et le bouton « Ajouter ». */
+function carteOptions(parent) {
+  const c = el('div', '', parent, {className: 'carte'});
+  el('h3', 'Mes options', c);
+  const pr = el('p', 'Mon identifiant : ', c, {className: 'discret', style: 'font-size:14px'});
+  el('b', REGL.repere, pr, {style: 'letter-spacing:1px;user-select:all'});
+  const copie = bouton('Copier', pr, () => { try { navigator.clipboard.writeText(REGL.repere); toast('Identifiant copié.'); } catch (e) { toast('Copie impossible : sélectionne l\'identifiant.', true); } }, 'pilule');
+  copie.style.marginLeft = '8px';
+  if (REGL.profil) el('p', 'Profil : ' + REGL.profil + '. À donner avec ta demande d\'option.', c, {className: 'discret', style: 'font-size:13px;margin:0 0 8px'});
+  const zone = el('div', '', c, {className: 'deplie', hidden: true});
+  const bOpt = bouton('Options', c, () => { zone.hidden = !zone.hidden; bOpt.classList.toggle('ouvert', !zone.hidden); if (!zone.hidden) dessiner(); }, 'large');
+  c.insertBefore(bOpt, zone);
+  const dessiner = () => {
+    zone.textContent = '';
+    const choisies = [];
+    const tarifs = (REGL.tarifs || []).filter(t => t.type !== 'message');
+    const msg = el('div', '', document.createElement('div'), {hidden: true});
+    const total = el('p', '', document.createElement('div'), {style: 'font-weight:600;margin:8px 0 4px', hidden: true});
+    const bAjout = bouton('Ajouter', document.createElement('div'), () => { msg.hidden = false; messageOptions(choisies, msg, true); }, 'large');
+    tarifs.forEach(t => {
+      const a = (REGL.options || {})[t.code];
+      const possede = t.type === 'nombre' ? Number(a) > 0 : !!a;
+      const l = el('label', '', zone, {className: 'coche', style: 'display:block;margin:6px 0;opacity:' + (possede ? '1' : '.55')});
+      const ligne = el('div', '', l, {style: 'display:flex;align-items:center;gap:8px'});
+      const x = el('input', '', ligne, {type: 'checkbox', checked: possede, disabled: possede});
+      el('b', t.titre + (t.type === 'nombre' ? ' : ' + a : ''), ligne);
+      if (!possede && t.prix) el('span', montantTxt(t.prix) + ' €' + (t.periode && t.periode !== 'unique' ? ' ' + t.periode : ''), ligne, {style: 'margin-left:auto;white-space:nowrap;font-weight:600'});
+      if (t.description) el('small', t.description, l, {style: 'display:block;font-weight:400;margin:0 0 0 26px'});
+      if (!possede) x.onchange = () => {
+        const i = choisies.indexOf(t.code);
+        if (x.checked && i < 0) choisies.push(t.code); else if (!x.checked && i >= 0) choisies.splice(i, 1);
+        l.style.opacity = x.checked ? '1' : '.55';
+        const n = sommeOptions(choisies);
+        total.hidden = !n; total.textContent = 'Total : ' + montantTxt(n) + ' €';
+        msg.hidden = true;
+      };
+    });
+    zone.append(total, bAjout, msg);
+  };
   return c;
 }
 function definirAcces(titre, adresse, message, contact) {
@@ -1935,6 +2059,7 @@ function liste(data) {
       const bDup = rond('dupliquer', 'Dupliquer cet événement (sans les participant·es ni la date)', act, () => { fermerPanneaux();
         demander(act, 'Dupliquer « ' + ev.nom + ' » ?', 'La copie garde les réglages, sans participant·es et sans date : les inscriptions s\'ouvrent quand tu choisis une date.', () => appel('adminDupliquer', [P.admin, ev.id], () => { toast('Étincel\' dupliquée.'); admin(); }));
       });
+      verrouOption('dupliquer', bDup, act);
     }
     const info = el('div', '', c);
     const maj = () => { info.textContent = texteEv(ev); };
@@ -1965,6 +2090,7 @@ function liste(data) {
   el('div', 'Mode de l\'Étincel\'', f);
   const mode = el('select', '', f);
   Object.keys(MODES).forEach(m => el('option', MODES[m][0], mode, {value: m}));
+  verrouMode(mode);
   const defMode = el('p', MODES.mystere[1], f, {className: 'discret'});
   el('div', 'Date', f);
   const ligneDate = el('div', '', f, {style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap'});
@@ -2078,14 +2204,17 @@ function pageParticipants(data, ev) {
       if (!choixX.hidden) { choixX.hidden = true; bx.classList.remove('ouvert'); return; }
       choixX.hidden = false; bx.classList.add('ouvert');
     }, 'large');
-    bx.innerHTML = svgIcone(ICONES.tableur).replace('<svg ', '<svg width="18" height="18" style="vertical-align:-3px;margin-right:6px" ') + 'Télécharger l\'Excel';
+    bx.innerHTML = svgIcone(ICONES.tableur).replace('<svg ', '<svg width="18" height="18" style="vertical-align:-3px;margin-right:6px" ') + 'Télécharger la liste';
+    const verrouX = !optionOK(codeExport(ev.mode));
     const choixX = el('div', '', app, {className: 'deplie', hidden: true});
+    choixFormatExport(choixX);
     const choix = (texte, aide, tous) => {
       const b = bouton('', choixX, () => { choixX.hidden = true; bx.classList.remove('ouvert'); appel('adminExport', tous ? [P.admin, ev.id, true] : [P.admin, ev.id], l => exporter(ev, l, tous)); }, 'large');
       el('b', texte, b); el('small', aide, b, {style: 'display:block;font-weight:400;margin-top:2px'});
     };
     choix('Tous les inscrit·es', 'La liste complète avec leurs coordonnées, utile avant l\'événement. Une colonne indique qui est d\'accord pour les prochains événements.', true);
     if (aAccord) choix('Seulement celles et ceux d\'accord pour la suite', 'Avec leurs coordonnées : ils ont accepté d\'être prévenu·es des prochains événements.', false);
+    if (verrouX) verrouOption(codeExport(ev.mode), bx, choixX);
   }
   const g = el('div', '', app, {className: 'carte'});
   const entete = el('div', '', g, {className: 'entete'});
@@ -2104,7 +2233,7 @@ function pageParticipants(data, ev) {
     if (p.statut) el('span', {attente: 'liste d\'attente ', offre: 'place proposée ', expire: 'délai dépassé '}[p.statut], bas, {className: 'pronoms'});
     afficherReponses(ev.champs, p.reponses, bas);
     if (p.suite) el('span', 'd\'accord pour les prochains événements ', bas, {className: 'pronoms'});
-    if (p.suspendu) { const s = el('span', '', bas, {className: 'pronoms', title: 'Suspendu·e pour cette Étincel\''}); s.innerHTML = svgIcone(ICONES.pause).replace('<svg ', '<svg width="13" height="13" style="vertical-align:-2px;margin:0 2px 0 6px" ') + 'suspendu·e'; }
+    if (p.suspendu) { const s = el('span', '', bas, {className: 'pronoms susp-txt', title: 'Suspendu·e pour cette Étincel\''}); s.innerHTML = svgIcone(ICONES.pause).replace('<svg ', '<svg width="13" height="13" style="vertical-align:-2px;margin:0 2px 0 6px" ') + 'suspendu·e'; }
     ligneParticipant(data, ev, p, l, act, nomP, false);
   });
 }
@@ -2146,6 +2275,7 @@ function fiche(data, ev) {
     let sel = null;
     if (ev.etat !== 'clos') {
       sel = el('select', '', id);
+      verrouMode(sel);
       (ev.inscrits || ev.participants.length ? MODES_CHOIX : Object.keys(MODES)).forEach(m => el('option', MODES[m][0], sel, {value: m, selected: m === (ev.mode || 'mystere')}));
       const df = el('p', MODES[ev.mode || 'mystere'][1], id, {className: 'discret', style: 'margin:4px 0'});
       sel.onchange = () => { df.textContent = MODES[sel.value][1]; };
@@ -2192,6 +2322,7 @@ function fiche(data, ev) {
     bouton('Enregistrer', lim, () => appel('adminLimite', [P.admin, ev.id, mx.value, lm.value, lt.value], () => { toast('Enregistré.'); admin(); }));
     const ch = el('div', '', app, {className: 'carte'});
     el('h3', 'Lignes libres', ch);
+    if (!optionOK('champs')) { const zl = el('div', '', ch, {className: 'deplie'}); messageOptions(['champs'], zl); }
     el('p', 'Un titre seul s\'affiche en couleur et en gras. Coche « Texte » pour une zone de réponse (200 signes, 3 lignes), ou « Case » pour une case à cocher. Une seule des deux par ligne. Ces lignes remplacent le champ « pronoms ».', ch, {className: 'discret', style: 'font-size:13px'});
     const lignesC = el('div', '', ch);
     const liste = (ev.champs || []).map(c => ({t: c.t, k: c.k}));
@@ -2262,8 +2393,13 @@ function pageContacts(data, ev) {
   const entete = el('div', '', g, {className: 'entete'});
   el('h3', 'Contacts collectés', entete);
   const bx = el('button', '', entete, {className: 'pilule'});
-  bx.innerHTML = svgIcone(ICONES.telecharger) + 'Excel';
-  bx.onclick = () => appel('adminExport', [P.admin, ev.id], l => exporter(ev, l));
+  bx.innerHTML = svgIcone(ICONES.telecharger) + 'Télécharger';
+  const zFormat = el('div', '', g, {className: 'deplie', hidden: true});
+  choixFormatExport(zFormat);
+  const bTel = el('button', 'Télécharger la liste', zFormat, {className: 'pilule', type: 'button'});
+  bTel.onclick = () => appel('adminExport', [P.admin, ev.id], l => exporter(ev, l));
+  bx.onclick = () => { zFormat.hidden = !zFormat.hidden; };
+  verrouOption(codeExport('collecte'), bx, zFormat);
   if (ajoutAutorise('collecte')) ajoutPersonne(ev, g);
   if (!ev.participants.length) el('p', 'Aucun contact pour l\'instant.', g, {className: 'discret'});
   if (ev.participants.length) {
@@ -2467,7 +2603,7 @@ function contenuPartagePers(z, data, ev, p) {
       const l = el('div', '', bas, {className: 'ligne'});
       el('b', x.nom, l);
       l.append(' · ' + jour(x.date) + ' · ' + ETATS[x.etat]);
-      if (x.suspendu) el('span', 'suspendu·e', l, {className: 'pronoms'});
+      if (x.suspendu) el('span', 'suspendu·e', l, {className: 'pronoms susp-txt'});
     });
     el('p', 'Suspendre vaut pour cette Étincel\'. Exclure vaut pour toutes les Étincel\'.', bas, {className: 'discret'});
   });

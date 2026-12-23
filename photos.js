@@ -18,6 +18,7 @@
     '.ph-rond.flou svg{filter:blur(2.500px);opacity:.8}.ph-rond.gris{background:#d9d4cf;color:#8a8480}.ph-rond.logo{background-color:#fff}' +
     '.ph-rond.vide{background:var(--pale);color:var(--bt);border:1.500px dashed var(--bord2)}' +
     '.ph-rond.sel{outline:3px solid var(--bt);outline-offset:2px}' +
+    '.ph-rond.susp::before{content:"";position:absolute;inset:0;z-index:2;border-radius:inherit;pointer-events:none;background:linear-gradient(#fff,#fff) 36% 50%/9% 42% no-repeat,linear-gradient(#fff,#fff) 64% 50%/9% 42% no-repeat,rgba(40,30,25,.42)}' +
     '.ph-rond.filigrane::after{content:"MASQUÉE";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:2;background:rgba(40,30,25,.5);color:#fff;font:800 .4em/1 sans-serif;letter-spacing:.02em;transform:rotate(-28deg);text-shadow:0 0 2px #000,0 0 5px rgba(0,0,0,.8);pointer-events:none}' +
     '.ph-oeil{position:absolute;right:-1px;bottom:-1px;width:40%;height:40%;border-radius:50%;background:#fff;color:#8a8480;display:flex;align-items:center;justify-content:center;border:1px solid var(--bord)}' +
     '.ph-cadre{position:relative;width:240px;height:240px;margin:8px auto;background:#222;border-radius:12px;overflow:hidden;touch-action:none;cursor:grab}' +
@@ -33,7 +34,7 @@
     const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s);
   }
   const srv = (f, a) => new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(ko)[f](...a));
-  /* ---------- Photos des autres gardées sur le téléphone (bêta.8) ----------
+  /* ---------- Photos des autres gardées sur le téléphone ----------
      Clé = personne + version de l'image : une photo changée ou supprimée a une autre version, l'ancienne n'est plus jamais demandée.
      La photo n'est lue ici que si le serveur vient de dire qu'elle est visible pour moi (l'indicateur de version vient de lui).
      Plafonnée (nombre, taille, 7 jours) pour ne pas encombrer le téléphone. */
@@ -395,6 +396,7 @@
     const p = o.p;
     lotAdmin(o.ev);
     const r = rondPh(w, {nom: p.nom, etat: p.phm ? 'gris' : p.ph ? 'flou' : 'initiale', alt: p.phm ? 'Photo masquée' : p.nom, avant: nomP});
+    if (p.suspendu) r.classList.add('susp');
     if (p.phm) { r.classList.add('filigrane'); const oe = document.createElement('span'); oe.className = 'ph-oeil'; oe.innerHTML = iconeSvg(ICO.masquer, 12); r.appendChild(oe); }
     if (!p.ph) return;
     r.classList.add('clic');
@@ -454,10 +456,14 @@
     init();
     const c = el('div', '', parent, {className: 'carte'});
     el('div', 'Photos', c, {className: 'sous', style: 'margin-top:0'});
-    const choix = (lib, valeur, applique, aide) => {
+    const choix = (lib, valeur, applique, aide, code) => {
       el('div', lib, c, {style: 'margin-top:8px'});
       const g = el('div', '', c, {className: 'tailles', style: 'display:flex;gap:6px;margin:4px 0'});
-      [[true, 'Avec'], [false, 'Sans']].forEach(([v, t]) => { const b = bouton(t, g, () => { if (v !== valeur) applique(v); }, v === valeur ? 'ouvert' : ''); b.style.margin = '0'; b.style.fontSize = '13px'; });
+      const zv = el('div', '', c, {className: 'deplie', hidden: true});  // message si l'option n'est pas dans le profil
+      [[true, 'Avec'], [false, 'Sans']].forEach(([v, t]) => { const b = bouton(t, g, () => {
+        if (v && code && !optionOK(code)) { zv.hidden = !zv.hidden; if (!zv.hidden) messageOptions([code], zv); return; }
+        if (v !== valeur) applique(v);
+      }, v === valeur ? 'ouvert' : ''); b.style.margin = '0'; b.style.fontSize = '13px'; });
       if (aide && valeur) el('p', aide, c, {className: 'discret', style: 'font-size:13px;margin:2px 0'});
     };
     const coll = ev.mode === 'collecte';
@@ -466,21 +472,23 @@
     if (!coll) choix('Photos de profil des participant·es', ev.photos.part, v => {
       if (!v && nbPhotos) demander(c, 'Désactiver les photos de profil ?', 'Les ' + nbPhotos + ' photo(s) déjà reçue(s) seront effacées, sans retour possible.', () => enreg(false, ev.photos.logo));
       else enreg(v, ev.photos.logo);
-    });
-    choix(coll ? 'Logo de la structure' : 'Photo ou logo de l\'événement', ev.photos.logo, v => enreg(ev.photos.part, v), 'Touche le rond à côté du titre de l\'événement pour choisir l\'image.');
+    }, undefined, 'photos');
+    choix(coll ? 'Logo de la structure' : 'Photo ou logo de l\'événement', ev.photos.logo, v => enreg(ev.photos.part, v), 'Touche le rond à côté du titre de l\'événement pour choisir l\'image.', 'logo');
     if (!coll) el('p', 'Sans photos, aucune place n\'est réservée dans l\'affichage.', c, {className: 'discret', style: 'font-size:13px;margin:6px 0 0'});
   }
   function creation(f) {
     init();
     const c = el('div', '', f);
     el('div', 'Photos', c, {className: 'sous'});
-    const val = {part: true, logo: true};
+    const code = {part: 'photos', logo: 'logo'};
+    const val = {part: optionOK('photos'), logo: optionOK('logo')};
     const groupes = {};
     [['part', 'Photos de profil des participant·es'], ['logo', 'Photo ou logo de l\'événement']].forEach(([k, lib]) => {
       const gr = groupes[k] = el('div', '', c);
       el('div', lib, gr, {style: 'margin-top:6px'});
       const g = el('div', '', gr, {className: 'tailles', style: 'display:flex;gap:6px;margin:4px 0'});
-      const bs = [[true, 'Avec'], [false, 'Sans']].map(([v, t]) => { const b = bouton(t, g, () => { val[k] = v; bs.forEach(([bb, vv]) => bb.classList.toggle('ouvert', vv === v)); }, v === val[k] ? 'ouvert' : ''); b.style.margin = '0'; b.style.fontSize = '13px'; return [b, v]; });
+      const zv = el('div', '', gr, {className: 'deplie', hidden: true});
+      const bs = [[true, 'Avec'], [false, 'Sans']].map(([v, t]) => { const b = bouton(t, g, () => { if (v && !optionOK(code[k])) { zv.hidden = !zv.hidden; if (!zv.hidden) messageOptions([code[k]], zv); return; } val[k] = v; bs.forEach(([bb, vv]) => bb.classList.toggle('ouvert', vv === v)); }, v === val[k] ? 'ouvert' : ''); b.style.margin = '0'; b.style.fontSize = '13px'; return [b, v]; });
     });
     return {el: c, valeurs: () => [val.part, val.logo], collecte: oui => { groupes.part.hidden = oui; }};
   }
