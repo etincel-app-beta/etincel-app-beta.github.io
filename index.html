@@ -228,10 +228,14 @@ function noterIndice(token, evt) {
       const ent = typeof lireListe === 'function' ? lireListe().find(y => y.id === a[0]) : null, api = ent && ent.api ? ent.api : P.api;
       if (!api) return echec(new Error('Ce lien est incomplet : demande-le de nouveau à l\'équipe d\'organisation.'));
       const ind = typeof a[0] === 'string' ? (lireIndices()[a[0]] || (typeof ouvertId === 'string' ? ouvertId : '')) : '';  // admin : l'événement ouvert sert d'indice, le serveur ouvre son onglet en premier
-      fetch('https://script.google.com/macros/s/' + api + '/exec', {method: 'POST', body: JSON.stringify(ind ? {f: nom, a, e: ind} : {f: nom, a})})
+      // Serveur saturé : « Expiration de la demande de verrouillage » = l'écriture n'a PAS eu lieu, on peut donc la refaire sans risque de doublon.
+      const saturé = m => /verrouillage|Lock/i.test(String(m || ''));
+      const envoyer = essai => fetch('https://script.google.com/macros/s/' + api + '/exec', {method: 'POST', body: JSON.stringify(ind ? {f: nom, a, e: ind} : {f: nom, a})})
         .then(r => r.json())
+        .then(d => (!d.ok && !lect && essai < 3 && saturé(d.e)) ? new Promise(ok => setTimeout(ok, 1500 * essai + Math.random() * 1500)).then(() => envoyer(essai + 1)) : d);
+      envoyer(1)
         .then(d => {
-          if (!d.ok) { if (servi) garderCache(cle, null); return echec(new Error(d.e)); }
+          if (!d.ok) { if (servi) garderCache(cle, null); return echec(new Error(saturé(d.e) ? 'Beaucoup de monde en même temps. Réessaie dans un instant.' : d.e)); }
           if (d.p) PRECHARGE[d.p.f + JSON.stringify(d.p.a)] = {r: d.p.r, t: Date.now()};
           if (nom === 'monProfil' && d.r && d.r.event) noterIndice(a[0], d.r.event.id);
           if (d.p && d.p.f === 'monProfil' && d.p.r && d.p.r.event) noterIndice(d.p.a[0], d.p.r.event.id);
